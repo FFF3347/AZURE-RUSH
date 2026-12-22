@@ -62,11 +62,11 @@ const trackPoints=[];
 for(let z=0;z>=-145;z-=12){const f=Math.abs(z)/145; trackPoints.push(new THREE.Vector3(Math.sin(f*2.8)*15,4+Math.sin(f*2.1)*2.5,z));}
 const loopR=18, loopCz=-166;
 for(let i=0;i<=40;i++){const a=i/40*Math.PI*2; trackPoints.push(new THREE.Vector3(Math.sin(1.0)*15,22-loopR*Math.cos(a),loopCz-loopR*Math.sin(a)));}
-for(let z=-190;z>=-1150;z-=16){const f=(Math.abs(z)-190)/460; trackPoints.push(new THREE.Vector3(Math.sin(f*3.1+1.1)*21,4+Math.sin(f*5.2)*3.1,z));}
+for(let z=-190;z>=-2450;z-=16){const d=Math.abs(z)-190;const f=d/1050;const x=Math.sin(f*3.1+1.1)*21+Math.sin(f*1.35)*9;const y=4+Math.sin(f*5.2)*3.1+Math.sin(f*2.15)*2.2;trackPoints.push(new THREE.Vector3(x,y,z));}
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
-const trackLength=curve.getLength(), segs=1500, frames=curve.computeFrenetFrames(segs,false);
+const trackLength=curve.getLength(), segs=3000, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
-for(let i=0;i<=segs;i++){const u=i/segs; centers.push(curve.getPointAt(u)); normals.push(frames.normals[i]); binormals.push(frames.binormals[i]);}
+const frameSign=frames.normals[0].y<0?-1:1;\nfor(let i=0;i<=segs;i++){const u=i/segs; centers.push(curve.getPointAt(u)); normals.push(frames.normals[i].clone().multiplyScalar(frameSign)); binormals.push(frames.binormals[i].clone().multiplyScalar(frameSign));}
 function makeRibbon(){
  const positions=[],uvs=[],indices=[]; const half=5.8;
  for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i]; for(let j=0;j<=4;j++){const v=j/4*2-1; const p=c.clone().addScaledVector(b,v*half).addScaledVector(n,.02); positions.push(p.x,p.y,p.z); uvs.push(v*.5+.5,i/28);}}
@@ -140,12 +140,12 @@ hero.scale.setScalar(.92);scene.add(hero);
 const rings=[];
 const ringGeo=new THREE.TorusGeometry(.48,.105,10,24);
 const ringMat=new THREE.MeshStandardMaterial({color:0xffd05a,metalness:.8,roughness:.22,emissive:0x7d4300,emissiveIntensity:.3});
-for(let i=0;i<90;i++){const u=.025+i*.0098,lateral=Math.sin(i*1.37)*2.2;const mesh=new THREE.Mesh(ringGeo,ringMat);const f=at(u);mesh.position.copy(placeOnTrack(u,lateral,1.25));mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);mesh.castShadow=false;scene.add(mesh);rings.push({mesh,u,lateral,active:true,phase:i*.4});}
+for(let i=0;i<110;i++){const u=.02+i*.0087,lateral=Math.sin(i*1.37)*2.2;const mesh=new THREE.Mesh(ringGeo,ringMat);const f=at(u);mesh.position.copy(placeOnTrack(u,lateral,1.25));mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);mesh.castShadow=false;scene.add(mesh);rings.push({mesh,u,lateral,active:true,phase:i*.4});}
 const obstacles=[];
 const obstacleGeo=new THREE.BoxGeometry(1.8,1.9,1.2);
-for(let i=0;i<14;i++){const u=.09+i*.052,lane=(i%2?2.8:-2.8);const box=new THREE.Mesh(obstacleGeo,mat(0xff725e,.5,.18));box.position.copy(placeOnTrack(u,lane,1));box.castShadow=true;box.rotation.y=Math.sin(i)*.12;scene.add(box);obstacles.push({mesh:box,u,lane,hit:false});}
+for(let i=0;i<22;i++){const u=.065+i*.039,lane=(i%2?2.8:-2.8);const box=new THREE.Mesh(obstacleGeo,mat(0xff725e,.5,.18));box.position.copy(placeOnTrack(u,lane,1));box.castShadow=true;box.rotation.y=Math.sin(i)*.12;scene.add(box);obstacles.push({mesh:box,u,lane,hit:false});}
 const boosts=[];
-for(let i=0;i<8;i++){const u=.075+i*.105;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false});}
+for(let i=0;i<12;i++){const u=.055+i*.077;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false});}
 
 // Ambient particles: sunlit sea spray and speed motes.
 const particleCount=450, pArray=new Float32Array(particleCount*3);
@@ -215,7 +215,7 @@ function update(dt,time){
   state.shake=Math.max(0,state.shake-dt*1.8);
   engineUpdate(state.speed);
  }
- const u=clamp(state.u,0,.999),f=at(u),playerPos=f.p.clone().addScaledVector(f.b,state.lateral).addScaledVector(f.n,1.15+state.jump);
+ const u=clamp(state.u,0,.999),f=at(u),playerPos=f.p.clone().addScaledVector(f.b,state.lateral).addScaledVector(f.n,.14+state.jump);
  hero.position.copy(playerPos);
  const right=f.b.clone(),up=f.n.clone(),back=f.t.clone().negate();const basis=new THREE.Matrix4().makeBasis(right,up,back);hero.quaternion.setFromRotationMatrix(basis);
  hero.rotation.z=Math.sin(time*15)*.025*(state.speed/35);
