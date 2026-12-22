@@ -10,12 +10,15 @@ The runtime downloads the 1K JPG PBR archives and extracts the material maps use
 
 ambientCG confirms that its assets are released under CC0, including commercial use: https://docs.ambientcg.com/license/
 
-## Audio
+## Music
 
-The current prototype generates its sea-wind bed, engine loop, jump, boost, pickup and collision feedback in WebAudio. These sounds are original runtime synthesis rather than third-party recordings.
+- “Powers Rising” — Mikael Hellman & Lennart 3000, 3:18, instrumental cinematic electronic / synthwave with driving percussion, bass and electric-guitar layers.
+- Used as the in-game background soundtrack from the artist's official MP3 host. Playback starts from the player's Start action, loops during a run, pauses with the game, and follows the sound toggle.
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0), including commercial games. Required credit: “Powers Rising” by Mikael Hellman — licensed under CC BY 4.0.
+- Track and licence: https://mikaelhellman.com/tracks/powers-rising/
+- Licence certificate: https://mikaelhellman.com/tracks/powers-rising/license.pdf
+- CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
-Royalty-free sound references for the next recorded SFX pass:
-- Whoosh Effect — DRAGON-STUDIO, Pixabay Content License: https://pixabay.com/sound-effects/film-special-effects-whoosh-effect-405447/
-- Whoosh Sea — SoundReality, Pixabay Content License: https://pixabay.com/sound-effects/film-special-effects-whoosh-sea-243120/
+## Sound effects
 
-No third-party MP3 is bundled yet; a direct media file and redistribution rights will be verified before adding one.
+The sea-wind bed, engine loop, jump, boost, pickup and collision cues remain generated at runtime with WebAudio. These are sound effects, not the music soundtrack.
