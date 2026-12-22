@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import JSZip from 'jszip';
 
 const $ = (id) => document.getElementById(id);
-const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note') };
+const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note'), settings:$('settings-panel'), settingsDevice:$('settings-device'), settingsDescription:$('settings-description') };
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 const scene = new THREE.Scene();
@@ -206,6 +206,32 @@ addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;});
 document.querySelectorAll('[data-control]').forEach(btn=>{const c=btn.dataset.control;const down=e=>{e.preventDefault();if(c==='jump'){if(state.mode==='playing'&&state.jump<=.02){state.jumpV=12.8;sound('jump');}}else keys[c]=true;};const up=e=>{e.preventDefault();if(c!=='jump')keys[c]=false;};btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);});
 
+// Device-aware graphics presets. Auto mode chooses a safe profile, with manual override.
+const deviceInfo=(()=>{const ua=navigator.userAgent||'';const touch=('ontouchstart'in window)||navigator.maxTouchPoints>1;const tablet=/iPad|Tablet|PlayBook|Silk/i.test(ua)||(touch&&Math.min(innerWidth,innerHeight)>=700);const phone=touch&&!tablet;const kind=phone?'téléphone':tablet?'tablette':'PC';const cores=navigator.hardwareConcurrency||4;const memory=navigator.deviceMemory||4;return {kind,phone,tablet,pc:!phone&&!tablet,cores,memory};})();
+let qualityMode='auto',activeProfile='balanced',activePixelRatio=1.5;
+const qualityProfiles={
+ eco:{phone:1.0,tablet:1.05,pc:1.15,shadows:false,shadowSize:512,particles:260,fog:.00205,clouds:false,description:'Priorité à la fluidité : résolution réduite, ombres désactivées et effets allégés.'},
+ balanced:{phone:1.15,tablet:1.3,pc:1.5,shadows:true,shadowSize:1024,particles:560,fog:.0017,clouds:true,description:'Bon équilibre entre détails, éclairage et fluidité.'},
+ high:{phone:1.25,tablet:1.55,pc:1.85,shadows:true,shadowSize:1536,particles:850,fog:.00155,clouds:true,description:'Qualité visuelle maximale : résolution et ombres renforcées, effets complets.'}
+};
+function autoProfile(){if(deviceInfo.phone)return deviceInfo.cores>=8&&deviceInfo.memory>=6?'balanced':'eco';if(deviceInfo.tablet)return deviceInfo.cores>=8?'high':'balanced';return deviceInfo.cores>=8&&deviceInfo.memory>=8?'high':'balanced';}
+function applyQuality(mode,save=true){
+ qualityMode=mode;activeProfile=mode==='auto'?autoProfile():mode;
+ const p=qualityProfiles[activeProfile];activePixelRatio=p[deviceInfo.phone?'phone':deviceInfo.tablet?'tablet':'pc'];
+ renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);
+ renderer.shadowMap.enabled=p.shadows;sun.castShadow=p.shadows;sun.shadow.mapSize.set(p.shadowSize,p.shadowSize);sun.shadow.needsUpdate=true;
+ particleGeo.setDrawRange(0,p.particles);waterMat.uniforms.time.needsUpdate=true;clouds.visible=p.clouds;scene.fog.density=p.fog;
+ document.querySelectorAll('[data-quality]').forEach(btn=>btn.classList.toggle('active',btn.dataset.quality===mode));
+ ui.settingsDevice.textContent='APPAREIL DÉTECTÉ : '+deviceInfo.kind.toUpperCase()+' · '+deviceInfo.cores+' CŒURS';
+ ui.settingsDescription.textContent=(mode==='auto'?'Automatique · ': 'Profil '+mode.toUpperCase()+' · ')+p.description;
+ if(save){try{localStorage.setItem('azure-rush-quality',mode);}catch(e){}}
+}
+try{const saved=localStorage.getItem('azure-rush-quality');if(['auto','eco','balanced','high'].includes(saved))qualityMode=saved;}catch(e){}
+applyQuality(qualityMode,false);
+document.querySelectorAll('[data-quality]').forEach(btn=>btn.addEventListener('click',()=>applyQuality(btn.dataset.quality)));
+function openSettings(){if(state.mode==='playing')pause();ui.settings.classList.remove('hidden');}
+function closeSettings(){ui.settings.classList.add('hidden');}
+$('settings-open').addEventListener('click',openSettings);$('pause-settings').addEventListener('click',openSettings);$('settings-close').addEventListener('click',closeSettings);$('settings-reset').addEventListener('click',()=>applyQuality('auto'));
 const clock=new THREE.Clock();
 let lastTime=performance.now(), fpsFrames=0,fpsTime=0;
 function update(dt,time){
@@ -248,10 +274,10 @@ function update(dt,time){
  ui.status.textContent=state.mode==='playing'?'PIP · FULL THROTTLE':'ISLANDS OF THE WIND';
  // Recycle atmospheric particles in front of the runner.
  const a=particleGeo.attributes.position;
- for(let i=0;i<particleCount;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-state.speed*dt*1.7);}
+ for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-state.speed*dt*1.7);}
  a.needsUpdate=true;
 }
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);renderer.render(scene,camera);}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(.85,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);renderer.render(scene,camera);}
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);});
 ui.loading.textContent='CIRCUIT GÉNÉRÉ · PBR CC0 EN CHARGEMENT';
