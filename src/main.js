@@ -248,6 +248,7 @@ const state={mode:'intro',u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boo
 const state2={u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,shake:0,finished:false,collisionCooldown:0};
 const keys={left:false,right:false,boost:false,jump:false};
 const keys2={left:false,right:false,boost:false,jump:false};
+let analogX=0;
 let gameMode='solo',selectedLevel='azure';
 const levelThemes={
  azure:{name:'AZURE COAST',sky:[0xb3e7ed,0x298fd6],fog:0x91e2ee,fogDensity:.00155,water:[0x043f50,0x14c7c1],road:0x263e48,rail:0xffb35e,rock:0x547f78,foliage:0x32a98d,leaf:0x78d5a5,coral:0xff765f,gold:0xffc64f,cyan:0x61ffe7,sun:0xffe6a1,sunLight:0xfff1d0,fill:0x5de9e2},
@@ -289,6 +290,25 @@ ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'){pause();return;}if(e.key==='Enter'&&state.mode==='intro'){reset('solo');return;}if(gameMode==='duo'&&state.mode==='playing'){if(e.key==='a'||e.key==='A')keys.left=true;if(e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift')keys.boost=true;if(e.key==='w'||e.key==='W')keys.jump=true;if(e.key==='ArrowLeft')keys2.left=true;if(e.key==='ArrowRight')keys2.right=true;if(e.key==='Enter')keys2.boost=true;if(e.key==='ArrowUp')keys2.jump=true;}else{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=true;if(e.key===' '&&state.mode==='playing')keys.jump=true;}});
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;if(e.key===' '||e.key==='w'||e.key==='W')keys.jump=false;if(e.key==='ArrowLeft')keys2.left=false;if(e.key==='ArrowRight')keys2.right=false;if(e.key==='Enter')keys2.boost=false;if(e.key==='ArrowUp')keys2.jump=false;});
 document.querySelectorAll('[data-control]').forEach(btn=>{const c=btn.dataset.control;const down=e=>{e.preventDefault();if(c==='jump'){if(state.mode==='playing'&&state.jump<=.02){state.jumpV=12.8;sound('jump');}}else keys[c]=true;};const up=e=>{e.preventDefault();if(c!=='jump')keys[c]=false;};btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);});
+const analog=document.getElementById('analog-stick'),knob=document.getElementById('analog-knob');
+if(analog&&knob){
+ let activePointer=null;
+ const move=e=>{
+  if(activePointer!==e.pointerId)return;
+  const r=analog.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const max=r.width*.34,dx=e.clientX-cx,dy=e.clientY-cy,dist=Math.hypot(dx,dy),scale=dist>max?max/dist:1;
+  const x=dx*scale,y=dy*scale;analogX=Math.max(-1,Math.min(1,x/max));
+  knob.style.transform=`translate(calc(-50% + ${x}px),calc(-50% + ${y}px))`;
+  analog.classList.toggle('active',Math.abs(analogX)>.12);
+ };
+ const release=e=>{
+  if(activePointer!==e.pointerId)return;
+  activePointer=null;analogX=0;knob.style.transform='translate(-50%,-50%)';analog.classList.remove('active');
+  try{analog.releasePointerCapture(e.pointerId)}catch{}
+ };
+ analog.addEventListener('pointerdown',e=>{e.preventDefault();activePointer=e.pointerId;analog.setPointerCapture(e.pointerId);move(e);});
+ analog.addEventListener('pointermove',move);analog.addEventListener('pointerup',release);analog.addEventListener('pointercancel',release);
+}
 
 // Device-aware graphics presets. Auto mode chooses a safe profile, with manual override.
 const deviceInfo=(()=>{const ua=navigator.userAgent||'';const touch=('ontouchstart'in window)||navigator.maxTouchPoints>1;const tablet=/iPad|Tablet|PlayBook|Silk/i.test(ua)||(touch&&Math.min(innerWidth,innerHeight)>=700);const phone=touch&&!tablet;const kind=phone?'téléphone':tablet?'tablette':'PC';const cores=navigator.hardwareConcurrency||4;const memory=navigator.deviceMemory||4;const pc=!phone&&!tablet;ui.duoStart.classList.toggle('hidden',!pc);return {kind,phone,tablet,pc,cores,memory};})();
