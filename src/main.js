@@ -149,6 +149,53 @@ for(const side of [-1,1]){const tread=new THREE.Mesh(new THREE.CapsuleGeometry(.
  for(let w=0;w<3;w++){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.17,16),wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.05,.45,(w-1)*.43);hero.add(wheel);}}
 hero.scale.setScalar(.92);scene.add(hero);
 const hero2=hero.clone(true);hero2.traverse(o=>{if(o.isMesh){o.castShadow=o.castShadow;}});hero2.scale.setScalar(.92);scene.add(hero2);hero2.visible=false;
+
+/* Collectible-style miniature racer: glossy toy body, cockpit, stripes and chunky wheels. */
+function buildToyCar(color=0xff263f){
+ const car=new THREE.Group();
+ const shell=mat(color,.22,.48,{clearcoat:1,clearcoatRoughness:.12});
+ const glass=mat(0x102b42,.14,.42,{metalness:.28});
+ const rubber=mat(0x101820,.86,.05);
+ const alloy=mat(0xdce9ef,.2,.82);
+ const gold=mat(0xffd34e,.24,.68,{emissive:0x5b3100,emissiveIntensity:.22});
+ const add=(geo,material,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;car.add(o);return o;};
+ add(new THREE.BoxGeometry(1.95,.48,3.55),shell,0,.68,0);
+ add(new THREE.BoxGeometry(1.72,.34,1.35),shell,0,.99,-.48);
+ add(new THREE.BoxGeometry(1.38,.55,1.18),glass,0,1.16,.22,.98,1,1);
+ add(new THREE.BoxGeometry(1.82,.12,.58),shell,0,.94,1.28);
+ add(new THREE.BoxGeometry(1.78,.13,.5),shell,0,.91,-1.47);
+ add(new THREE.BoxGeometry(2.18,.12,.16),gold,0,.93,-1.63);
+ add(new THREE.BoxGeometry(.16,.08,2.2),gold,-.53,.94,-.02);
+ add(new THREE.BoxGeometry(.16,.08,2.2),gold,.53,.94,-.02);
+ for(const side of [-1,1]){
+  add(new THREE.BoxGeometry(.12,.2,1.95),gold,side*.91,.72,0);
+  for(const z of [-1.12,1.12]){
+   const tire=add(new THREE.CylinderGeometry(.43,.43,.28,20),rubber,side*1.02,.48,z);
+   tire.rotation.z=Math.PI/2;
+   const hub=add(new THREE.CylinderGeometry(.22,.22,.295,16),alloy,side*1.02,.48,z);
+   hub.rotation.z=Math.PI/2;
+   const cap=add(new THREE.CylinderGeometry(.09,.09,.31,12),gold,side*1.02,.48,z);
+   cap.rotation.z=Math.PI/2;
+  }
+ }
+ for(const x of [-.62,.62])add(new THREE.BoxGeometry(.34,.15,.12),mat(0xfff1b1,.2,.15,{emissive:0xff9b32,emissiveIntensity:1.2}),x,.72,1.79);
+ add(new THREE.BoxGeometry(.46,.13,.12),mat(0xff243b,.25,.1,{emissive:0xc90022,emissiveIntensity:.8}),0,.72,-1.81);
+ car.scale.setScalar(.92);
+ return car;
+}
+const toyCar=buildToyCar(0xff263f);scene.add(toyCar);toyCar.visible=false;
+const toyCar2=toyCar.clone(true);toyCar2.traverse(o=>{if(o.isMesh&&o.material?.color){o.material=o.material.clone();o.material.color.set(0x167bff);}});scene.add(toyCar2);toyCar2.visible=false;
+let selectedVehicle='pip';
+function setVehicle(kind){
+ selectedVehicle=kind==='car'?'car':'pip';
+ hero.visible=selectedVehicle==='pip';
+ hero2.visible=selectedVehicle==='pip'&&gameMode==='duo';
+ toyCar.visible=selectedVehicle==='car';
+ toyCar2.visible=selectedVehicle==='car'&&gameMode==='duo';
+ document.querySelectorAll('[data-vehicle]').forEach(b=>b.classList.toggle('active',b.dataset.vehicle===selectedVehicle));
+}
+document.querySelectorAll('[data-vehicle]').forEach(b=>b.addEventListener('click',()=>setVehicle(b.dataset.vehicle)));
+
 const camera2=new THREE.PerspectiveCamera(62,Math.max(.5,innerWidth/2)/innerHeight,.1,1500);camera2.position.set(0,8,18);
 
 const rings=[];
@@ -235,7 +282,7 @@ function readControls(player){
 addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gamepad.id||'GAMEPAD')));
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
-function reset(mode=gameMode){gameMode=mode;state.mode='playing';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}hero2.visible=gameMode==='duo';keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
+function reset(mode=gameMode){gameMode=mode;state.mode='playing';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}hero2.visible=selectedVehicle==='pip'&&gameMode==='duo';toyCar.visible=selectedVehicle==='car';toyCar2.visible=selectedVehicle==='car'&&gameMode==='duo';hero.visible=selectedVehicle==='pip';keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
 function pause(){if(state.mode==='playing'){state.mode='paused';musicTrack?.pause();ui.pause.classList.remove('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)musicTrack?.play().catch(()=>{});ui.pause.classList.add('hidden');}}
 ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
 ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.32,audioCtx.currentTime,.05);if(musicTrack){if(muted)musicTrack.pause();else if(state.mode==='playing'||state.mode==='intro')musicTrack.play().catch(()=>{});}});
@@ -301,7 +348,7 @@ function update(dt,time){
   if(gameMode==='duo'&&state2.finished&&state.finished){} 
   engineUpdate(Math.max(state.speed,state2.speed));
  }
- const f=poseRacer(state,hero,camera,dt,time);if(gameMode==='duo'){const f2=poseRacer(state2,hero2,camera2,dt,time);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
+ const f=poseRacer(state,selectedVehicle==='car'?toyCar:hero,camera,dt,time);if(gameMode==='duo'){const f2=poseRacer(state2,selectedVehicle==='car'?toyCar2:hero2,camera2,dt,time);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
  for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.05);}
  sky.position.copy(camera.position);
  ui.rings.textContent=String(state.rings).padStart(3,'0');ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');ui.boost.style.width=state.boost+'%';
@@ -309,7 +356,7 @@ function update(dt,time){
  ui.status.textContent=gameMode==='duo'?'P1 '+Math.round(state.speed*3.6)+' · P2 '+Math.round(state2.speed*3.6):'PIP · FULL THROTTLE';
  const a=particleGeo.attributes.position;for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-Math.max(state.speed,state2.speed)*dt*1.7);}a.needsUpdate=true;
 }
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(.85,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);hero.visible=true;hero2.visible=false;renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);hero.visible=false;hero2.visible=true;renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,innerWidth-w,h);renderer.render(scene,camera2);hero.visible=true;hero2.visible=true;renderer.setScissorTest(false);}else{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setViewport(0,0,innerWidth,innerHeight);renderer.render(scene,camera);}}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(.85,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);hero.visible=selectedVehicle==='pip';hero2.visible=false;toyCar.visible=selectedVehicle==='car';toyCar2.visible=false;renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);hero.visible=false;hero2.visible=selectedVehicle==='pip';toyCar.visible=false;toyCar2.visible=selectedVehicle==='car';renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,innerWidth-w,h);renderer.render(scene,camera2);hero.visible=selectedVehicle==='pip';hero2.visible=selectedVehicle==='pip';toyCar.visible=selectedVehicle==='car';toyCar2.visible=selectedVehicle==='car';renderer.setScissorTest(false);}else{hero.visible=selectedVehicle==='pip';hero2.visible=false;toyCar.visible=selectedVehicle==='car';toyCar2.visible=false;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setViewport(0,0,innerWidth,innerHeight);renderer.render(scene,camera);}}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera2.aspect=Math.max(.5,innerWidth/2)/innerHeight;camera2.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);});
 ui.loading.textContent='CIRCUIT GÉNÉRÉ · PBR CC0 EN CHARGEMENT';
