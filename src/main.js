@@ -51,7 +51,7 @@ const trackPoints=[];
 for(let z=0;z>=-145;z-=12){const f=Math.abs(z)/145; trackPoints.push(new THREE.Vector3(Math.sin(f*2.8)*15,4+Math.sin(f*2.1)*2.5,z));}
 const loopR=18, loopCz=-166;
 for(let i=0;i<=40;i++){const a=i/40*Math.PI*2; trackPoints.push(new THREE.Vector3(Math.sin(1.0)*15,22-loopR*Math.cos(a),loopCz-loopR*Math.sin(a)));}
-for(let z=-190;z>=-650;z-=16){const f=(Math.abs(z)-190)/460; trackPoints.push(new THREE.Vector3(Math.sin(f*3.1+1.1)*21,4+Math.sin(f*5.2)*3.1,z));}
+for(let z=-190;z>=-1150;z-=16){const f=(Math.abs(z)-190)/460; trackPoints.push(new THREE.Vector3(Math.sin(f*3.1+1.1)*21,4+Math.sin(f*5.2)*3.1,z));}
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
 const trackLength=curve.getLength(), segs=1500, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
@@ -79,17 +79,17 @@ function makeIsland(x,y,z,s=1,seed=0){
  for(let j=0;j<5;j++){const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),j%2?materials.leaf:materials.foliage);bush.position.set((Math.sin(j*8+seed))*6,7+Math.sin(j*2)*.7,(Math.cos(j*7+seed))*5);bush.scale.set(2.6,1.4,2.4);group.add(bush);}
  scene.add(group);return group;
 }
-for(let i=0;i<32;i++){const z=-25-i*19;const side=i%2?1:-1;makeIsland(side*(35+Math.sin(i*3)*12),-8+Math.sin(i*2)*4,z,.75+(i%4)*.24,i);}
+for(let i=0;i<55;i++){const z=-25-i*20;const side=i%2?1:-1;makeIsland(side*(35+Math.sin(i*3)*12),-8+Math.sin(i*2)*4,z,.75+(i%4)*.24,i);}
 const rockGeo=new THREE.IcosahedronGeometry(1,1);
-const rocks=new THREE.InstancedMesh(rockGeo,materials.rockDark,180);
+const rocks=new THREE.InstancedMesh(rockGeo,materials.rockDark,260);
 const dummy=new THREE.Object3D();
-for(let i=0;i<180;i++){const z=-Math.random()*690-10,side=Math.random()<.5?-1:1;dummy.position.set(side*(20+Math.random()*65),-7+Math.random()*5,z);dummy.scale.set(2+Math.random()*8,3+Math.random()*13,2+Math.random()*9);dummy.rotation.set(Math.random(),Math.random()*6,Math.random());dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
+for(let i=0;i<260;i++){const z=-Math.random()*1180-10,side=Math.random()<.5?-1:1;dummy.position.set(side*(20+Math.random()*65),-7+Math.random()*5,z);dummy.scale.set(2+Math.random()*8,3+Math.random()*13,2+Math.random()*9);dummy.rotation.set(Math.random(),Math.random()*6,Math.random());dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
 rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;scene.add(rocks);
 
 // Wind palms and bright coastal plants, instanced to keep draw calls low.
 const palmTrunk=new THREE.CylinderGeometry(.12,.32,7,7), leafGeo=new THREE.ConeGeometry(.42,5.4,5);
 const palms=new THREE.Group();
-for(let i=0;i<50;i++){const z=-Math.random()*680,side=Math.random()<.5?-1:1,x=side*(15+Math.random()*36);const g=new THREE.Group();g.position.set(x,-2,z);const trunk=new THREE.Mesh(palmTrunk,mat(0x8c7151));trunk.position.y=3.5;trunk.rotation.z=(Math.random()-.5)*.14;g.add(trunk);for(let k=0;k<6;k++){const leaf=new THREE.Mesh(leafGeo,k%2?materials.leaf:materials.foliage);leaf.position.y=7;leaf.rotation.z=Math.PI/2+k*Math.PI/3;leaf.rotation.x=.25;leaf.scale.set(.7,.85,.7);g.add(leaf);}palms.add(g);}
+for(let i=0;i<75;i++){const z=-Math.random()*1180,side=Math.random()<.5?-1:1,x=side*(15+Math.random()*36);const g=new THREE.Group();g.position.set(x,-2,z);const trunk=new THREE.Mesh(palmTrunk,mat(0x8c7151));trunk.position.y=3.5;trunk.rotation.z=(Math.random()-.5)*.14;g.add(trunk);for(let k=0;k<6;k++){const leaf=new THREE.Mesh(leafGeo,k%2?materials.leaf:materials.foliage);leaf.position.y=7;leaf.rotation.z=Math.PI/2+k*Math.PI/3;leaf.rotation.x=.25;leaf.scale.set(.7,.85,.7);g.add(leaf);}palms.add(g);}
 scene.add(palms);
 
 // Original hero: PIP, a compact coral-and-ivory crawler bot with expressive cyan visor.
@@ -190,7 +190,7 @@ function update(dt,time){
  const u=clamp(state.u,0,.999),f=at(u),playerPos=f.p.clone().addScaledVector(f.b,state.lateral).addScaledVector(f.n,1.15+state.jump);
  hero.position.copy(playerPos);
  const right=f.b.clone(),up=f.n.clone(),back=f.t.clone().negate();const basis=new THREE.Matrix4().makeBasis(right,up,back);hero.quaternion.setFromRotationMatrix(basis);
- hero.rotation.z+=Math.sin(time*15)*.025*(state.speed/35);
+ hero.rotation.z=Math.sin(time*15)*.025*(state.speed/35);
  antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;
  treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});
  for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.position.y+=Math.sin(time*2+r.phase)*.001;}
@@ -206,7 +206,7 @@ function update(dt,time){
  ui.status.textContent=state.mode==='playing'?'PIP · FULL THROTTLE':'ISLANDS OF THE WIND';
  // Recycle atmospheric particles in front of the runner.
  const a=particleGeo.attributes.position;
- for(let i=0;i<particleCount;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-690);if(z<f.p.z-760)a.setZ(i,z+690);}
+ for(let i=0;i<particleCount;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);}
  a.needsUpdate=true;
 }
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);renderer.render(scene,camera);}
