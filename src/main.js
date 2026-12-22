@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import JSZip from 'jszip';
 
 const $ = (id) => document.getElementById(id);
-const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note'), settings:$('settings-panel'), settingsDevice:$('settings-device'), settingsDescription:$('settings-description') };
+const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), duoStart:$('duo-start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note'), settings:$('settings-panel'), settingsDevice:$('settings-device'), settingsDescription:$('settings-description'), duoHud:$('duo-hud'), splitDivider:$('split-divider'), p1Speed:$('p1-speed'),p2Speed:$('p2-speed'),p1Rings:$('p1-rings'),p2Rings:$('p2-rings') };
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 const scene = new THREE.Scene();
@@ -32,9 +32,9 @@ const fill = new THREE.DirectionalLight(0x5de9e2,1.15); fill.position.set(80,35,
 const skyGeo=new THREE.SphereGeometry(980,32,20);
 const skyMat=new THREE.ShaderMaterial({
  side:THREE.BackSide,depthWrite:false,
- uniforms:{sunDir:{value:new THREE.Vector3(-.55,.62,-.55).normalize()}},
+ uniforms:{sunDir:{value:new THREE.Vector3(-.55,.62,-.55).normalize()},horizon:{value:new THREE.Color(0xb3e7ed)},zenith:{value:new THREE.Color(0x298fd6)}},
  vertexShader:`varying vec3 vDir; void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
- fragmentShader:`varying vec3 vDir;uniform vec3 sunDir;void main(){float h=max(vDir.y,0.0);vec3 horizon=vec3(.70,.91,.94);vec3 zenith=vec3(.16,.56,.84);vec3 c=mix(horizon,zenith,smoothstep(0.0,.82,h));float glow=pow(max(dot(normalize(vDir),normalize(sunDir)),0.0),24.0);c+=vec3(1.0,.72,.42)*glow*.42;gl_FragColor=vec4(c,1.0);}`
+ fragmentShader:`varying vec3 vDir;uniform vec3 sunDir;uniform vec3 horizon;uniform vec3 zenith;void main(){float h=max(vDir.y,0.0);vec3 c=mix(horizon,zenith,smoothstep(0.0,.82,h));float glow=pow(max(dot(normalize(vDir),normalize(sunDir)),0.0),24.0);c+=vec3(1.0,.72,.42)*glow*.42;gl_FragColor=vec4(c,1.0);}`
 });
 const sky=new THREE.Mesh(skyGeo,skyMat);sky.renderOrder=-10;scene.add(sky);
 
@@ -52,9 +52,9 @@ const materials = {
 
 const waterGeo=new THREE.PlaneGeometry(2400,2400,1,1);
 const waterMat=new THREE.ShaderMaterial({
-  uniforms:{time:{value:0}},
+  uniforms:{time:{value:0},waterA:{value:new THREE.Color(0x043f50)},waterB:{value:new THREE.Color(0x14c7c1)}},
   vertexShader:`varying vec2 vUv; varying vec3 vWorld; void main(){vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vWorld=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform float time; varying vec2 vUv; varying vec3 vWorld; void main(){float a=sin(vWorld.x*.035+time*.65)*.035+sin(vWorld.z*.04-time*.4)*.025; float wave=sin(vWorld.x*.12+vWorld.z*.08+time*1.5)*.018; vec3 c=mix(vec3(.015,.39,.48),vec3(.08,.78,.76),clamp(.42+a+wave,0.0,1.0)); float glint=pow(max(0.0,sin(vWorld.x*.23+vWorld.z*.19+time*2.0)),18.0)*.24; gl_FragColor=vec4(c+glint,1.0);}`,
+  fragmentShader:`uniform float time;uniform vec3 waterA;uniform vec3 waterB; varying vec2 vUv; varying vec3 vWorld; void main(){float a=sin(vWorld.x*.035+time*.65)*.035+sin(vWorld.z*.04-time*.4)*.025; float wave=sin(vWorld.x*.12+vWorld.z*.08+time*1.5)*.018; vec3 c=mix(waterA,waterB,clamp(.42+a+wave,0.0,1.0)); float glint=pow(max(0.0,sin(vWorld.x*.23+vWorld.z*.19+time*2.0)),18.0)*.24; gl_FragColor=vec4(c+glint,1.0);}`,
 });
 const water=new THREE.Mesh(waterGeo,waterMat); water.rotation.x=-Math.PI/2; water.position.y=-20; scene.add(water);
 
@@ -148,6 +148,8 @@ const treads=[];
 for(const side of [-1,1]){const tread=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.75,5,12),treadMat);tread.rotation.z=Math.PI/2;tread.scale.set(1.1,.78,.8);tread.position.set(side*1.0,.48,0);tread.castShadow=true;hero.add(tread);treads.push(tread);
  for(let w=0;w<3;w++){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.17,16),wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.05,.45,(w-1)*.43);hero.add(wheel);}}
 hero.scale.setScalar(.92);scene.add(hero);
+const hero2=hero.clone(true);hero2.traverse(o=>{if(o.isMesh){o.castShadow=o.castShadow;}});hero2.scale.setScalar(.92);scene.add(hero2);hero2.visible=false;
+const camera2=new THREE.PerspectiveCamera(62,Math.max(.5,innerWidth/2)/innerHeight,.1,1500);camera2.position.set(0,8,18);
 
 const rings=[];
 const ringGeo=new THREE.TorusGeometry(.48,.105,10,24);
@@ -195,15 +197,30 @@ function tone(freq,duration=.12,type='sine',volume=.16,slide=0){if(!audioCtx||mu
 function sound(name){if(!audioCtx)return;if(name==='ring'){tone(880,.09,'sine',.11,500);setTimeout(()=>tone(1320,.08,'sine',.07),45);}if(name==='jump')tone(260,.22,'triangle',.17,520);if(name==='boost'){tone(110,.38,'sawtooth',.16,760);}if(name==='hit')tone(180,.2,'square',.12,-90);}
 function engineUpdate(speed){if(engineGain&&audioCtx){engineGain.gain.setTargetAtTime(.018+speed/70*.07,audioCtx.currentTime,.12);engineOsc.frequency.setTargetAtTime(48+speed*2.4,audioCtx.currentTime,.08);}}
 
-const state={mode:'intro',u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,shake:0};
-const keys={left:false,right:false,boost:false};
+const state={mode:'intro',u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,shake:0,finished:false};
+const state2={u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,shake:0,finished:false};
+const keys={left:false,right:false,boost:false,jump:false};
+const keys2={left:false,right:false,boost:false,jump:false};
+let gameMode='solo',selectedLevel='azure';
+const levelThemes={
+ azure:{name:'AZURE COAST',sky:[0xb3e7ed,0x298fd6],fog:0x91e2ee,fogDensity:.00155,water:[0x043f50,0x14c7c1],road:0x263e48,rail:0xffb35e,rock:0x547f78,foliage:0x32a98d,leaf:0x78d5a5,coral:0xff765f,gold:0xffc64f,cyan:0x61ffe7,sun:0xffe6a1,sunLight:0xfff1d0,fill:0x5de9e2},
+ neon:{name:'NEON BAY',sky:[0x301b66,0x090d2b],fog:0x211c55,fogDensity:.0019,water:[0x081b4c,0x1745a8],road:0x141d3c,rail:0xff3dcb,rock:0x252a58,foliage:0x452a83,leaf:0x7d35ba,coral:0xff3dcb,gold:0x47f5ff,cyan:0x76fff2,sun:0xff4bc8,sunLight:0x9d68ff,fill:0x3e9bff},
+ frost:{name:'FROSTLINE',sky:[0xd9efff,0x72a9d8],fog:0xc7e4f6,fogDensity:.0022,water:[0x174a70,0x79c6e8],road:0x526a7c,rail:0xb8edff,rock:0x7896ac,foliage:0x9bc7d7,leaf:0xe1f6ff,coral:0xe7f7ff,gold:0xffdca1,cyan:0x9bfff8,sun:0xf8fcff,sunLight:0xd9efff,fill:0x8bc9ff},
+ canyon:{name:'RED CANYON',sky:[0xf6b17c,0x9e3f43],fog:0xd98b69,fogDensity:.00175,water:[0x663c36,0xc06c48],road:0x4c3434,rail:0xffc06a,rock:0x9a5140,foliage:0xa75a35,leaf:0xe39a55,coral:0xff8058,gold:0xffd26e,cyan:0xffd39b,sun:0xffb15c,sunLight:0xffc18c,fill:0xff8b63},
+ emerald:{name:'EMERALD RUINS',sky:[0x8ed4a6,0x176b62],fog:0x6bb99a,fogDensity:.0024,water:[0x073f3b,0x3aa77d],road:0x293f36,rail:0xe0c078,rock:0x3e6850,foliage:0x167b4f,leaf:0x83c66a,coral:0xb5d86b,gold:0xffd16a,cyan:0x91ffe0,sun:0xffe6a1,sunLight:0xffe6b5,fill:0x52c99b}
+};
+function applyLevel(id,save=true){const t=levelThemes[id]||levelThemes.azure;selectedLevel=id;scene.fog.color.setHex(t.fog);scene.fog.density=t.fogDensity;skyMat.uniforms.horizon.value.setHex(t.sky[0]);skyMat.uniforms.zenith.value.setHex(t.sky[1]);waterMat.uniforms.waterA.value.setHex(t.water[0]);waterMat.uniforms.waterB.value.setHex(t.water[1]);materials.road.color.setHex(t.road);materials.rail.color.setHex(t.rail);materials.rock.color.setHex(t.rock);materials.rockDark.color.setHex(t.rock);materials.foliage.color.setHex(t.foliage);materials.leaf.color.setHex(t.leaf);materials.coral.color.setHex(t.coral);materials.gold.color.setHex(t.gold);materials.cyan.color.setHex(t.cyan);sunBall.material.color.setHex(t.sun);sun.color.setHex(t.sunLight);fill.color.setHex(t.fill);document.querySelectorAll('[data-level]').forEach(b=>b.classList.toggle('active',b.dataset.level===id));document.querySelector('.intro .eyebrow').innerHTML='<span></span> '+t.name+' · STAGE 0'+(Object.keys(levelThemes).indexOf(id)+1);if(save){try{localStorage.setItem('azure-rush-level',id);}catch(e){}}}
+try{const savedLevel=localStorage.getItem('azure-rush-level');if(levelThemes[savedLevel])selectedLevel=savedLevel;}catch(e){}
+applyLevel(selectedLevel,false);
+document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>applyLevel(b.dataset.level)));
+
 function showToast(t){ui.toast.textContent=t;ui.toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>ui.toast.classList.remove('show'),1050);}
-function reset(){state.mode='playing';state.u=.012;state.speed=0;state.lateral=0;state.velocity=0;state.jump=0;state.jumpV=0;state.boost=65;state.rings=0;state.score=0;state.elapsed=0;state.combo=0;state.shake=0;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=false;b.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast('PIP EST PRÊT · LET’S RUSH');}
+function reset(mode=gameMode){gameMode=mode;state.mode='playing';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;}hero2.visible=gameMode==='duo';keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=false;b.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'DUEL · PREMIER À LA LIGNE !':'PIP EST PRÊT · LET’S RUSH');}
 function pause(){if(state.mode==='playing'){state.mode='paused';musicTrack?.pause();ui.pause.classList.remove('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)musicTrack?.play().catch(()=>{});ui.pause.classList.add('hidden');}}
-ui.start.addEventListener('click',reset);ui.resume.addEventListener('click',pause);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
+ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
 ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.32,audioCtx.currentTime,.05);if(musicTrack){if(muted)musicTrack.pause();else if(state.mode==='playing'||state.mode==='intro')musicTrack.play().catch(()=>{});}});
-addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'){pause();return;}if(e.key==='Enter'&&state.mode==='intro'){reset();return;}if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=true;if(e.key===' '&&state.mode==='playing'&&state.jump<=.02){state.jumpV=12.8;sound('jump');}});
-addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;});
+addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'){pause();return;}if(e.key==='Enter'&&state.mode==='intro'){reset('solo');return;}if(gameMode==='duo'&&state.mode==='playing'){if(e.key==='a'||e.key==='A')keys.left=true;if(e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift')keys.boost=true;if(e.key==='w'||e.key==='W')keys.jump=true;if(e.key==='ArrowLeft')keys2.left=true;if(e.key==='ArrowRight')keys2.right=true;if(e.key==='Enter')keys2.boost=true;if(e.key==='ArrowUp')keys2.jump=true;}else{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=true;if(e.key===' '&&state.mode==='playing')keys.jump=true;}});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;if(e.key===' '||e.key==='w'||e.key==='W')keys.jump=false;if(e.key==='ArrowLeft')keys2.left=false;if(e.key==='ArrowRight')keys2.right=false;if(e.key==='Enter')keys2.boost=false;if(e.key==='ArrowUp')keys2.jump=false;});
 document.querySelectorAll('[data-control]').forEach(btn=>{const c=btn.dataset.control;const down=e=>{e.preventDefault();if(c==='jump'){if(state.mode==='playing'&&state.jump<=.02){state.jumpV=12.8;sound('jump');}}else keys[c]=true;};const up=e=>{e.preventDefault();if(c!=='jump')keys[c]=false;};btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);});
 
 // Device-aware graphics presets. Auto mode chooses a safe profile, with manual override.
@@ -234,50 +251,29 @@ function closeSettings(){ui.settings.classList.add('hidden');}
 $('settings-open').addEventListener('click',openSettings);$('pause-settings').addEventListener('click',openSettings);$('settings-close').addEventListener('click',closeSettings);$('settings-reset').addEventListener('click',()=>applyQuality('auto'));
 const clock=new THREE.Clock();
 let lastTime=performance.now(), fpsFrames=0,fpsTime=0;
+function advanceRacer(st,k,dt){if(st.finished)return;st.elapsed+=dt;const target=k.boost&&st.boost>0?58:42;if(k.boost&&st.boost>0){st.boost=Math.max(0,st.boost-20*dt);st.speed=lerp(st.speed,62,dt*2.2);}else{st.boost=Math.min(100,st.boost+9*dt);st.speed=lerp(st.speed,target,dt*1.35);}st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral=clamp(st.lateral+st.velocity*dt,-4.25,4.25);st.u+=st.speed*dt/trackLength;st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;if(k.jump&&st.jump<=.02){st.jumpV=12.8;st.jump=.01;sound('jump');}st.score+=Math.round(st.speed*dt*2);if(st.u>.985){st.finished=true;st.speed=0;}}
+function poseRacer(st,player,cam,dt,time){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);player.rotation.z=Math.sin(time*15)*.025*(st.speed/35);const target=f.p.clone().addScaledVector(f.n,3).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);if(st.shake>0)cam.position.add(new THREE.Vector3((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake,0));cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
 function update(dt,time){
  waterMat.uniforms.time.value=time;
  if(state.mode==='playing'){
-  state.elapsed+=dt;
-  const target=keys.boost&&state.boost>0?58:42;
-  if(keys.boost&&state.boost>0){state.boost=Math.max(0,state.boost-20*dt);state.speed=lerp(state.speed,62,dt*2.2);if(Math.random()<dt*1.2)sound('boost');}
-  else{state.boost=Math.min(100,state.boost+9*dt);state.speed=lerp(state.speed,target,dt*1.35);}
-  state.velocity+=( (keys.right?1:0)-(keys.left?1:0))*25*dt;
-  state.velocity*=Math.exp(-dt*5.8);state.lateral=clamp(state.lateral+state.velocity*dt,-4.25,4.25);
-  state.u+=state.speed*dt/trackLength;
-  state.jumpV-=29*dt;state.jump=Math.max(0,state.jump+state.jumpV*dt);if(state.jump===0)state.jumpV=0;
-  state.score+=Math.round(state.speed*dt*2);
-  if(state.u>.985){state.mode='finished';musicTrack?.pause();ui.finish.classList.remove('hidden');ui.final.textContent=state.score.toLocaleString('fr-FR')+' POINTS · '+state.rings+' RINGS';}
-  for(const r of rings){if(!r.active)continue;const du=Math.abs(r.u-state.u);if(du<.007&&Math.abs(r.lateral-state.lateral)<1.9&&state.jump<4.2){r.active=false;r.mesh.visible=false;state.rings++;state.score+=100;state.boost=Math.min(100,state.boost+2.2);sound('ring');if(state.rings%10===0)showToast(''+state.rings+' RINGS · NICE!');}}
-  for(const o of obstacles){if(o.hit)continue;if(Math.abs(o.u-state.u)<.004&&Math.abs(o.lane-state.lateral)<2.4&&state.jump<1.6){o.hit=true;o.mesh.visible=false;state.speed=Math.max(13,state.speed*.56);state.shake=.45;state.combo=0;sound('hit');showToast('WATCH YOUR STEP!');}}
-  for(const b of boosts){if(b.used)continue;if(Math.abs(b.u-state.u)<.004&&Math.abs(state.lateral)<3.5){b.used=true;b.mesh.visible=false;state.boost=Math.min(100,state.boost+28);state.speed=Math.min(68,state.speed+16);showToast('TURBO PAD · +BOOST');sound('boost');}}
-  state.shake=Math.max(0,state.shake-dt*1.8);
-  engineUpdate(state.speed);
+  advanceRacer(state,keys,dt);if(gameMode==='duo')advanceRacer(state2,keys2,dt);
+  for(const r of rings){if(!r.active)continue;const racers=gameMode==='duo'?[state,state2]:[state];let winner=null,best=.007;for(const st of racers){const du=Math.abs(r.u-st.u);if(du<best&&Math.abs(r.lateral-st.lateral)<1.9&&st.jump<4.2){best=du;winner=st;}}if(winner){r.active=false;r.mesh.visible=false;winner.rings++;winner.score+=100;winner.boost=Math.min(100,winner.boost+2.2);sound('ring');}}
+  for(const o of obstacles){if(o.hit)continue;for(const st of (gameMode==='duo'?[state,state2]:[state])){if(Math.abs(o.u-st.u)<.004&&Math.abs(o.lane-st.lateral)<2.4&&st.jump<1.6){o.hit=true;o.mesh.visible=false;st.speed=Math.max(13,st.speed*.56);st.shake=.45;st.score=Math.max(0,st.score-100);sound('hit');break;}}}
+  for(const b of boosts){if(b.used)continue;for(const st of (gameMode==='duo'?[state,state2]:[state])){if(Math.abs(b.u-st.u)<.004&&Math.abs(st.lateral)<3.5){b.used=true;b.mesh.visible=false;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);sound('boost');break;}}}
+  state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);
+  if(state.finished&&(gameMode==='solo'||state2.finished)){state.mode='finished';musicTrack?.pause();ui.finish.classList.remove('hidden');const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';ui.final.textContent=gameMode==='duo'?winner+' GAGNE · '+state.score+' / '+state2.score+' PTS':state.score.toLocaleString('fr-FR')+' POINTS · '+state.rings+' RINGS';}
+  if(gameMode==='duo'&&state2.finished&&state.finished){} 
+  engineUpdate(Math.max(state.speed,state2.speed));
  }
- const u=clamp(state.u,0,.999),f=at(u),playerPos=f.p.clone().addScaledVector(f.b,state.lateral).addScaledVector(f.n,.14+state.jump);
- hero.position.copy(playerPos);
- const right=f.b.clone(),up=f.n.clone(),back=f.t.clone().negate();const basis=new THREE.Matrix4().makeBasis(right,up,back);hero.quaternion.setFromRotationMatrix(basis);
- hero.rotation.z=Math.sin(time*15)*.025*(state.speed/35);
- antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;
- treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});
+ const f=poseRacer(state,hero,camera,dt,time);if(gameMode==='duo'){const f2=poseRacer(state2,hero2,camera2,dt,time);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
  for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.05);}
- const camTarget=f.p.clone().addScaledVector(f.n,3.0).addScaledVector(f.t,-10.5).addScaledVector(f.b,state.lateral*.42);
- camera.position.lerp(camTarget,1-Math.exp(-dt*3.6));
- camera.up.lerp(f.n,1-Math.exp(-dt*4));
- const look=f.p.clone().addScaledVector(f.t,19+state.speed*.12).addScaledVector(f.n,2.3);
- if(state.shake>0)camera.position.add(new THREE.Vector3((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake,0));
- camera.lookAt(look);camera.up.normalize();sky.position.copy(camera.position);
- const targetFov=62+Math.min(18,Math.max(0,state.speed-30)*.48);
- camera.fov=lerp(camera.fov,targetFov,1-Math.exp(-dt*2.8));camera.updateProjectionMatrix();
- ui.rings.textContent=String(state.rings).padStart(3,'0');
- ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');
- ui.boost.style.width=state.boost+'%';
- ui.status.textContent=state.mode==='playing'?'PIP · FULL THROTTLE':'ISLANDS OF THE WIND';
- // Recycle atmospheric particles in front of the runner.
- const a=particleGeo.attributes.position;
- for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-state.speed*dt*1.7);}
- a.needsUpdate=true;
+ sky.position.copy(camera.position);
+ ui.rings.textContent=String(state.rings).padStart(3,'0');ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');ui.boost.style.width=state.boost+'%';
+ ui.p1Speed.textContent=Math.round(state.speed*3.6)+' KM/H';ui.p2Speed.textContent=Math.round(state2.speed*3.6)+' KM/H';ui.p1Rings.textContent=state.rings+' RINGS';ui.p2Rings.textContent=state2.rings+' RINGS';
+ ui.status.textContent=gameMode==='duo'?'P1 '+Math.round(state.speed*3.6)+' · P2 '+Math.round(state2.speed*3.6):'PIP · FULL THROTTLE';
+ const a=particleGeo.attributes.position;for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-Math.max(state.speed,state2.speed)*dt*1.7);}a.needsUpdate=true;
 }
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(.85,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);renderer.render(scene,camera);}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(.85,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,innerWidth-w,h);renderer.render(scene,camera2);renderer.setScissorTest(false);}else{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setViewport(0,0,innerWidth,innerHeight);renderer.render(scene,camera);}}
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera2.aspect=Math.max(.5,innerWidth/2)/innerHeight;camera2.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);});
 ui.loading.textContent='CIRCUIT GÉNÉRÉ · PBR CC0 EN CHARGEMENT';
