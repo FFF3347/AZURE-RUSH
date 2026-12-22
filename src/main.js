@@ -307,8 +307,20 @@ if(analog&&knob){
   activePointer=null;analogX=0;knob.style.transform='translate(-50%,-50%)';analog.classList.remove('active');
   try{analog.releasePointerCapture(e.pointerId)}catch{}
  };
- analog.addEventListener('pointerdown',e=>{e.preventDefault();activePointer=e.pointerId;analog.setPointerCapture(e.pointerId);move(e);});
+ const updateFromPoint=(x,y)=>{
+  const r=analog.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const max=r.width*.34,dx=x-cx,dy=y-cy,dist=Math.hypot(dx,dy),scale=dist>max?max/dist:1;
+  const px=dx*scale,py=dy*scale;analogX=Math.max(-1,Math.min(1,px/max));
+  knob.style.transform=`translate(calc(-50% + ${px}px),calc(-50% + ${py}px))`;
+  analog.classList.toggle('active',Math.abs(analogX)>.12);
+ };
+ analog.addEventListener('pointerdown',e=>{e.preventDefault();activePointer=e.pointerId;try{analog.setPointerCapture(e.pointerId)}catch{}move(e);});
  analog.addEventListener('pointermove',move);analog.addEventListener('pointerup',release);analog.addEventListener('pointercancel',release);
+ // iOS Safari fallback: touch events keep steering active if pointer capture is interrupted.
+ analog.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];if(t)updateFromPoint(t.clientX,t.clientY);},{passive:false});
+ analog.addEventListener('touchmove',e=>{e.preventDefault();const t=e.changedTouches[0];if(t)updateFromPoint(t.clientX,t.clientY);},{passive:false});
+ const endTouch=e=>{e.preventDefault();analogX=0;knob.style.transform='translate(-50%,-50%)';analog.classList.remove('active');};
+ analog.addEventListener('touchend',endTouch,{passive:false});analog.addEventListener('touchcancel',endTouch,{passive:false});
 }
 
 // Device-aware graphics presets. Auto mode chooses a safe profile, with manual override.
