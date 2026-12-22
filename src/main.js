@@ -1,3 +1,4 @@
+import './style.css';
 import * as THREE from 'three';
 import JSZip from 'jszip';
 
@@ -62,7 +63,7 @@ function makeRibbon(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const road=new THREE.Mesh(makeRibbon(),materials.road);road.receiveShadow=true;road.castShadow=true;scene.add(road);
-function tubeAlong(offset,width,material,segments=1100){const pts=[];for(let i=0;i<=segments;i++){const ix=Math.round(i/segs*segs);pts.push(centers[ix].clone().addScaledVector(binormals[ix],offset).addScaledVector(normals[ix],.38));}const c=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(c,segments,width,8,false),material);m.castShadow=true;scene.add(m);return m;}
+function tubeAlong(offset,width,material,segments=1100){const pts=[];for(let i=0;i<=segments;i++){const ix=Math.round(i/segments*segs);pts.push(centers[ix].clone().addScaledVector(binormals[ix],offset).addScaledVector(normals[ix],.38));}const c=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(c,segments,width,8,false),material);m.castShadow=true;scene.add(m);return m;}
 tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
 function at(u){const i=clamp(Math.round(u*segs),0,segs);return {p:centers[i].clone(),n:normals[i].clone(),b:binormals[i].clone(),t:curve.getTangentAt(clamp(u,0,1)).normalize()};}
 function placeOnTrack(u,lateral=0,normalOffset=0){const f=at(u);return f.p.addScaledVector(f.b,lateral).addScaledVector(f.n,normalOffset);}
@@ -141,8 +142,8 @@ async function loadPBR(id,target){
   $('loading-note').textContent='TEXTURES PBR CC0 CHARGÉES · '+id.toUpperCase();
  }catch(err){console.warn('PBR '+id+' unavailable',err);$('loading-note').textContent='TEXTURES PBR EN RETRY · '+id.toUpperCase();}
 }
-const rockPBR=materials.rock.clone();rockPBR.color.set(0xffffff);const roadPBR=materials.road.clone();roadPBR.color.set(0xffffff);
-materials.rock=rockPBR;islandMat.color.set(0xffffff);
+const rockPBR=islandMat;rockPBR.color.set(0xffffff);const roadPBR=materials.road.clone();roadPBR.color.set(0xffffff);
+islandMat.color.set(0xffffff);
 loadPBR('Rock054',rockPBR);
 loadPBR('Concrete042D',roadPBR).then(()=>{road.material=roadPBR;});
 const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{materials.rail.map=metalPBR.map;materials.rail.normalMap=metalPBR.normalMap;materials.rail.roughnessMap=metalPBR.roughnessMap;materials.rail.needsUpdate=true;});
