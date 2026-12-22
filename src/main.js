@@ -69,7 +69,7 @@ for(let i=0;i<=segs;i++){const u=i/segs; centers.push(curve.getPointAt(u)); norm
 function makeRibbon(){
  const positions=[],uvs=[],indices=[]; const half=5.8;
  for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i]; for(let j=0;j<=4;j++){const v=j/4*2-1; const p=c.clone().addScaledVector(b,v*half).addScaledVector(n,.02); positions.push(p.x,p.y,p.z); uvs.push(v*.5+.5,i/28);}}
- for(let i=0;i<segs;i++)for(let j=0;j<4;j++){const a=i*5+j,b=a+5;indices.push(a,b,a+1,b,b+1,a+1);}
+ for(let i=0;i<segs;i++)for(let j=0;j<4;j++){const a=i*5+j,b=a+5;indices.push(a,a+1,b,b,a+1,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const road=new THREE.Mesh(makeRibbon(),materials.road);road.receiveShadow=true;road.castShadow=true;scene.add(road);
@@ -210,13 +210,13 @@ function update(dt,time){
  hero.rotation.z=Math.sin(time*15)*.025*(state.speed/35);
  antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;
  treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});
- for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.position.y+=Math.sin(time*2+r.phase)*.001;}
+ for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.05);}
  const camTarget=f.p.clone().addScaledVector(f.n,3.2).addScaledVector(f.t,-13).addScaledVector(f.b,state.lateral*.42);
  camera.position.lerp(camTarget,1-Math.exp(-dt*3.6));
  camera.up.lerp(f.n,1-Math.exp(-dt*4));
  const look=f.p.clone().addScaledVector(f.t,14).addScaledVector(f.n,2.3);
  if(state.shake>0)camera.position.add(new THREE.Vector3((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake,0));
- camera.lookAt(look);
+ camera.lookAt(look);sky.position.copy(camera.position);
  ui.rings.textContent=String(state.rings).padStart(3,'0');
  ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');
  ui.boost.style.width=state.boost+'%';
