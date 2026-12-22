@@ -27,7 +27,17 @@ sun.shadow.mapSize.set(1536,1536);
 sun.shadow.camera.left=-90; sun.shadow.camera.right=90; sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
 sun.shadow.bias=-0.00015; scene.add(sun);
 const fill = new THREE.DirectionalLight(0x5de9e2,1.15); fill.position.set(80,35,-90); scene.add(fill);
-const sunBall = new THREE.Mesh(new THREE.SphereGeometry(8,24,16),new THREE.MeshBasicMaterial({color:0xffe6a1}));
+
+// Real-time sky dome: no image plate or static background.
+const skyGeo=new THREE.SphereGeometry(980,32,20);
+const skyMat=new THREE.ShaderMaterial({
+ side:THREE.BackSide,depthWrite:false,
+ uniforms:{sunDir:{value:new THREE.Vector3(-.55,.62,-.55).normalize()}},
+ vertexShader:`varying vec3 vDir; void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`varying vec3 vDir;uniform vec3 sunDir;void main(){float h=max(vDir.y,0.0);vec3 horizon=vec3(.70,.91,.94);vec3 zenith=vec3(.16,.56,.84);vec3 c=mix(horizon,zenith,smoothstep(0.0,.82,h));float glow=pow(max(dot(normalize(vDir),normalize(sunDir)),0.0),24.0);c+=vec3(1.0,.72,.42)*glow*.42;gl_FragColor=vec4(c,1.0);}`
+});
+const sky=new THREE.Mesh(skyGeo,skyMat);sky.renderOrder=-10;scene.add(sky);
+\nconst sunBall = new THREE.Mesh(new THREE.SphereGeometry(8,24,16),new THREE.MeshBasicMaterial({color:0xffe6a1}));
 sunBall.position.set(-145,105,-260); scene.add(sunBall);
 
 const mat = (color,roughness=.7,metalness=0,extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
@@ -84,7 +94,14 @@ const rockGeo=new THREE.IcosahedronGeometry(1,1);
 const rocks=new THREE.InstancedMesh(rockGeo,materials.rockDark,260);
 const dummy=new THREE.Object3D();
 for(let i=0;i<260;i++){const z=-Math.random()*1180-10,side=Math.random()<.5?-1:1;dummy.position.set(side*(20+Math.random()*65),-7+Math.random()*5,z);dummy.scale.set(2+Math.random()*8,3+Math.random()*13,2+Math.random()*9);dummy.rotation.set(Math.random(),Math.random()*6,Math.random());dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
-rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;scene.add(rocks);
+rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;scene.add(rocks);\n
+// Soft 3D cloud clusters: instanced, fully dynamic scene geometry.
+const cloudGeo=new THREE.SphereGeometry(1,10,7);
+const cloudMat=new THREE.MeshBasicMaterial({color:0xf2fcff,transparent:true,opacity:.48,depthWrite:false});
+const cloudCount=155,clouds=new THREE.InstancedMesh(cloudGeo,cloudMat,cloudCount);
+for(let i=0;i<cloudCount;i++){const z=-Math.random()*1240-25;dummy.position.set((Math.random()-.5)*270,45+Math.random()*62,z);const s=3+Math.random()*9;dummy.scale.set(s*1.8,s*.55,s*.8);dummy.rotation.set(Math.random()*.15,Math.random()*6,Math.random()*.15);dummy.updateMatrix();clouds.setMatrixAt(i,dummy.matrix);}
+clouds.instanceMatrix.needsUpdate=true;scene.add(clouds);
+
 
 // Wind palms and bright coastal plants, instanced to keep draw calls low.
 const palmTrunk=new THREE.CylinderGeometry(.12,.32,7,7), leafGeo=new THREE.ConeGeometry(.42,5.4,5);
@@ -150,7 +167,7 @@ const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{ma
 
 // Lightweight WebAudio sound design: synthesized engine, jump, boost and collectible cues.
 let audioCtx=null, master=null, muted=false, engineOsc=null, engineGain=null;
-function audioInit(){if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
+function audioInit(){if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);const noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const noiseData=noiseBuffer.getChannelData(0);for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;const sea=audioCtx.createBufferSource();sea.buffer=noiseBuffer;sea.loop=true;const seaFilter=audioCtx.createBiquadFilter();seaFilter.type='lowpass';seaFilter.frequency.value=620;const seaGain=audioCtx.createGain();seaGain.gain.value=.035;sea.connect(seaFilter);seaFilter.connect(seaGain);seaGain.connect(master);sea.start();engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
 function tone(freq,duration=.12,type='sine',volume=.16,slide=0){if(!audioCtx||muted)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),audioCtx.currentTime+duration);g.gain.setValueAtTime(volume,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+duration);}
 function sound(name){if(!audioCtx)return;if(name==='ring'){tone(880,.09,'sine',.11,500);setTimeout(()=>tone(1320,.08,'sine',.07),45);}if(name==='jump')tone(260,.22,'triangle',.17,520);if(name==='boost'){tone(110,.38,'sawtooth',.16,760);}if(name==='hit')tone(180,.2,'square',.12,-90);}
 function engineUpdate(speed){if(engineGain&&audioCtx){engineGain.gain.setTargetAtTime(.018+speed/70*.07,audioCtx.currentTime,.12);engineOsc.frequency.setTargetAtTime(48+speed*2.4,audioCtx.currentTime,.08);}}
