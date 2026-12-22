@@ -50,3 +50,22 @@
 .analog-stick.active{border-color:#8ffff0;box-shadow:0 0 22px #55f2d955,inset 0 0 18px #76f4df33}
 .touch-actions{pointer-events:none}.touch-actions button{pointer-events:auto}
 @media(max-width:700px){.touch-controls{align-items:flex-end;bottom:72px;padding:0 20px}.analog-stick{width:112px;height:112px}.analog-knob{width:46px;height:46px}}
+
+
+/* Make the vehicle choice immediately visible and unmistakable on every screen. */
+.vehicle-picker{margin:12px 0 16px!important;padding:12px;border:1px solid #7df2d966;border-radius:13px;background:linear-gradient(120deg,#062b3ddd,#0b526477);box-shadow:0 8px 28px #00131d55}
+.vehicle-picker .level-title{font-size:11px;letter-spacing:2px;margin-bottom:10px;color:#a8ffec}
+.vehicle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vehicle-grid .level-card{min-height:84px;padding:10px 12px;border:1px solid #d5ffff70;background:#06283ddd;gap:6px}
+.vehicle-grid .level-card strong{font-size:12px;letter-spacing:1px}
+.vehicle-grid .level-card small{font-size:10px;white-space:normal}
+.vehicle-grid .level-card.active{border:2px solid #7df2d9;background:#146052aa;box-shadow:0 0 0 2px #7df2d933,0 0 20px #45f2d955}
+.vehicle-grid .level-swatch{height:25px}
+.vehicle-grid .level-swatch.hotwheels{background:linear-gradient(110deg,#ffdc45 0%,#ff4a24 48%,#e0003c 100%);position:relative}
+.vehicle-grid .level-swatch.hotwheels:after{content:"HW";display:grid;place-items:center;height:100%;font-weight:1000;font-style:italic;font-size:17px;color:#fff;text-shadow:1px 2px 3px #781000}
+@media(max-width:700px){
+ .vehicle-picker{margin:8px 0 12px!important;padding:10px}
+ .vehicle-grid .level-card{min-height:78px;padding:8px 10px}
+ .vehicle-grid .level-card strong{font-size:11px}
+ .vehicle-grid .level-card small{font-size:9px}
+}
