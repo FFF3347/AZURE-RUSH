@@ -1,59 +1,97 @@
 # AZURE RUSH
 
-**An original high-speed 3D arcade runner built with Three.js.**
+**Un jeu de course arcade 3D original, rapide et jouable sur PC et mobile, construit avec Three.js.**
 
-A bright tropical archipelago, suspended coastal tracks, a vertical loop and Pip — a tiny coral-and-ivory crawler robot with a cyan visor and a big attitude.
+[**Jouer à AZURE RUSH**](https://fff3347.github.io/AZURE-RUSH/)
 
-## Run locally
+Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un archipel. Le jeu propose une course solo, un mode deux joueurs sur PC, cinq ambiances de niveau et le choix entre Pip et une mini-voiture TOY RACER.
+
+## Fonctionnalités
+
+- Course 3D temps réel avec Three.js, piste à défilement rapide, looping, obstacles, anneaux et boosts.
+- **5 ambiances** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Il s'agit actuellement de variantes d'ambiance visuelle, pas encore de cinq tracés indépendants.
+- **2 véhicules** : Pip et TOY RACER, une voiture miniature modélisée dans le jeu.
+- **Solo** et **deux joueurs sur PC**, avec écran partagé et caméras indépendantes.
+- Commandes clavier, manettes via Gamepad API et commandes tactiles sur les appareils compatibles.
+- Profils graphiques Auto, Éco, Équilibré et Élevé, adaptés au type d'appareil.
+- Musique de fond et effets sonores générés en WebAudio.
+
+## Jouer
+
+Version en ligne : https://fff3347.github.io/AZURE-RUSH/
+
+Sur iPhone/iPad, ouvrir le lien dans Safari, démarrer une course et utiliser le joystick virtuel à gauche ainsi que les boutons JUMP et BOOST à droite.
+
+Sur PC, le mode deux joueurs est disponible depuis l'écran d'accueil. Les commandes détaillées sont documentées dans **[docs/CONTROLS.md](docs/CONTROLS.md)**.
+
+> **Point de validation mobile :** le joystick tactile est câblé sur l'entrée de direction et prend en charge les événements Pointer et Touch de Safari. Son effet réel sur le déplacement doit encore être confirmé sur iPhone ; une animation du stick ne constitue pas à elle seule une validation fonctionnelle.
+
+## Commandes — aperçu
+
+| Action | Solo clavier |
+|---|---|
+| Diriger | Flèches ← → ou A / D |
+| Sauter | Espace |
+| Booster | Maj (Shift) ou X |
+| Pause | Échap |
+
+Voir le [guide complet des commandes et manettes](docs/CONTROLS.md), notamment pour le mode deux joueurs et les manettes Xbox compatibles Gamepad API.
+
+## Développement local
+
+Prérequis : Node.js 22 recommandé.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Production build: `npm run build`.
+Vite affiche l'adresse locale à ouvrir dans le navigateur.
 
-## Controls
+Vérification syntaxique et compilation de production :
 
-- **Left / Right** or **A / D**: steer
-- **Space**: jump
-- **Shift** or **X**: boost
-- **Escape**: pause
-- Touch controls appear on touch devices.
+```bash
+npm run check
+npm run build
+npm run preview
+```
 
-## Stack
+## Stack technique
 
-- Three.js **0.188.0**
-- Vite **8.4.5**
-- JSZip for extracting CC0 PBR archives
-- Custom arcade movement and track-relative physics
-- WebAudio procedural engine and feedback SFX
+- Three.js 0.188.0
+- Vite 8.4.5
+- JavaScript ES modules
+- JSZip pour extraire les archives PBR
+- WebAudio pour les effets sonores
+- GitHub Actions et GitHub Pages pour le build et le déploiement
 
-## CC0 PBR materials (loaded and used in-game)
+## Matériaux et crédits
 
-The game downloads 1K JPG PBR archives from ambientCG at runtime and extracts their real color, normal and roughness maps with JSZip:
+Les matériaux PBR sont récupérés depuis ambientCG (licence CC0) :
 
-- [Rock 054](https://ambientcg.com/view?id=Rock054) — CC0; rock/island surfaces.
-- [Concrete 042 D](https://ambientcg.com/view?id=Concrete042D) — CC0; road surface.
-- [Metal 052 A](https://ambientcg.com/view?id=Metal052A) — CC0; rails and metal details.
+- [Rock 054](https://ambientcg.com/view?id=Rock054) — roches et îles.
+- [Concrete 042 D](https://ambientcg.com/view?id=Concrete042D) — chaussée.
+- [Metal 052 A](https://ambientcg.com/view?id=Metal052A) — rails et détails métalliques.
 
-ambientCG publishes these assets under CC0, including commercial use. The project does not ship modified copies of the archives; maps are fetched from ambientCG.
+La musique utilisée est **« Powers Rising » de Mikael Hellman & Lennart 3000**, sous licence Creative Commons Attribution 4.0 (CC BY 4.0). Le crédit complet et les liens de licence figurent dans [ASSETS.md](ASSETS.md).
 
-## Audio
+## Build et publication
 
-The current prototype uses original WebAudio synthesis for the engine, ring pickup, jump, boost and collision cues. A royalty-free Pixabay whoosh is documented as an audio direction/reference: [Whoosh Effect — DRAGON-STUDIO](https://pixabay.com/sound-effects/film-special-effects-whoosh-effect-405447/), available under the Pixabay Content License. A downloadable MP3 asset will be bundled in a later audio pass once its direct media file and redistribution conditions are verified.
+Chaque push sur main déclenche le workflow GitHub Actions :
 
-## Performance approach
+1. installation des dépendances ;
+2. contrôle syntaxique avec npm run check ;
+3. compilation avec npm run build ;
+4. publication de l'artefact sur GitHub Pages.
 
-- One draw call for the main road mesh and instanced cliff rocks.
-- Moderate shadow-map resolution and capped device pixel ratio.
-- Procedural sky, ocean shader and lightweight hero rig.
-- No static-image backgrounds: the environment is real-time 3D geometry and shaders.
+[Voir les exécutions du workflow](https://github.com/FFF3347/AZURE-RUSH/actions).
 
-## Status
+## État du projet
 
-Prototype foundation / first playable pass. Browser build and gameplay tuning still need QA on the target PC (BigPCdeFred was offline during initial implementation). This is a separate source project; GAME-DOCK will only receive a validated distribution build.
+Prototype jouable en évolution. La compilation et le déploiement automatisés sont en place. Les contrôles tactiles, notamment le pilotage analogique sur iOS, doivent être validés en conditions réelles. Le mode deux joueurs est conçu pour PC ; la compatibilité effective d'une manette dépend aussi du mapping fourni par le système et le navigateur.
 
-## License
+AZURE RUSH est un dépôt de production indépendant. Son intégration dans GAME-DOCK intervient après validation de la version distribuée.
 
-Game source: MIT. Third-party PBR assets remain CC0 at ambientCG. Pixabay audio reference remains under the Pixabay Content License.
+## Licence
+
+Code du jeu : MIT. Les matériaux tiers conservent leurs licences respectives ; voir [ASSETS.md](ASSETS.md).
