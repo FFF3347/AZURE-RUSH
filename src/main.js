@@ -60,14 +60,23 @@ const water=new THREE.Mesh(waterGeo,waterMat); water.rotation.x=-Math.PI/2; wate
 
 const trackPoints=[];
 for(let z=0;z>=-145;z-=12){const f=Math.abs(z)/145; trackPoints.push(new THREE.Vector3(Math.sin(f*2.8)*15,4+Math.sin(f*2.1)*2.5,z));}
-const loopR=18, loopCz=-166;
-for(let i=0;i<=40;i++){const a=i/40*Math.PI*2; trackPoints.push(new THREE.Vector3(Math.sin(1.0)*15,22-loopR*Math.cos(a),loopCz-loopR*Math.sin(a)));}
+const loopR=23, loopCz=-169, loopCy=27;
+for(let i=0;i<=96;i++){const a=i/96*Math.PI*2; trackPoints.push(new THREE.Vector3(Math.sin(1.0)*15,loopCy-loopR*Math.cos(a),loopCz-loopR*Math.sin(a)));}
 for(let z=-190;z>=-2450;z-=16){const d=Math.abs(z)-190;const f=d/1050;const x=Math.sin(f*3.1+1.1)*21+Math.sin(f*1.35)*9;const y=4+Math.sin(f*5.2)*3.1+Math.sin(f*2.15)*2.2;trackPoints.push(new THREE.Vector3(x,y,z));}
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
 const trackLength=curve.getLength(), segs=3000, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
 const frameSign=frames.normals[0].y<0?-1:1;
-for(let i=0;i<=segs;i++){const u=i/segs; centers.push(curve.getPointAt(u)); normals.push(frames.normals[i].clone().multiplyScalar(frameSign)); binormals.push(frames.binormals[i].clone().multiplyScalar(frameSign));}
+for(let i=0;i<=segs;i++){
+ const u=i/segs,p=curve.getPointAt(u),t=curve.getTangentAt(u).normalize();
+ let n=frames.normals[i].clone().multiplyScalar(frameSign),b=frames.binormals[i].clone().multiplyScalar(frameSign);
+ // Lock the vertical loop frame to its analytic radial direction to prevent Frenet-frame twisting at the exit.
+ if(p.z<-145&&p.z>-193&&p.y>3&&p.y<52){
+  const radial=new THREE.Vector3(Math.sin(1.0)*15-p.x,loopCy-p.y,loopCz-p.z);
+  if(radial.lengthSq()>.001){n.copy(radial.normalize());b.crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();}
+ }
+ centers.push(p);normals.push(n);binormals.push(b);
+}
 function makeRibbon(){
  const positions=[],uvs=[],indices=[]; const half=5.8;
  for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i]; for(let j=0;j<=4;j++){const v=j/4*2-1; const p=c.clone().addScaledVector(b,v*half).addScaledVector(n,.02); positions.push(p.x,p.y,p.z); uvs.push(v*.5+.5,i/28);}}
@@ -149,10 +158,10 @@ const boosts=[];
 for(let i=0;i<12;i++){const u=.055+i*.077;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false});}
 
 // Ambient particles: sunlit sea spray and speed motes.
-const particleCount=450, pArray=new Float32Array(particleCount*3);
+const particleCount=850, pArray=new Float32Array(particleCount*3);
 for(let i=0;i<particleCount;i++){pArray[i*3]=(Math.random()-.5)*130;pArray[i*3+1]=Math.random()*42-5;pArray[i*3+2]=-Math.random()*700;}
 const particleGeo=new THREE.BufferGeometry();particleGeo.setAttribute('position',new THREE.BufferAttribute(pArray,3));
-const particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0xd9fff2,size:.22,transparent:true,opacity:.5,depthWrite:false}));scene.add(particles);
+const particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0xe8ffff,size:.34,transparent:true,opacity:.72,depthWrite:false}));scene.add(particles);
 
 // Real CC0 PBR archives from ambientCG. JSZip extracts actual color, normal and roughness maps.
 async function loadPBR(id,target){
@@ -201,9 +210,9 @@ function update(dt,time){
  waterMat.uniforms.time.value=time;
  if(state.mode==='playing'){
   state.elapsed+=dt;
-  const target=keys.boost&&state.boost>0?43:31;
-  if(keys.boost&&state.boost>0){state.boost=Math.max(0,state.boost-24*dt);state.speed=lerp(state.speed,48,dt*2.7);if(Math.random()<dt*1.2)sound('boost');}
-  else{state.boost=Math.min(100,state.boost+7.5*dt);state.speed=lerp(state.speed,target,dt*1.35);}
+  const target=keys.boost&&state.boost>0?58:42;
+  if(keys.boost&&state.boost>0){state.boost=Math.max(0,state.boost-20*dt);state.speed=lerp(state.speed,62,dt*2.2);if(Math.random()<dt*1.2)sound('boost');}
+  else{state.boost=Math.min(100,state.boost+9*dt);state.speed=lerp(state.speed,target,dt*1.35);}
   state.velocity+=( (keys.right?1:0)-(keys.left?1:0))*25*dt;
   state.velocity*=Math.exp(-dt*5.8);state.lateral=clamp(state.lateral+state.velocity*dt,-4.25,4.25);
   state.u+=state.speed*dt/trackLength;
@@ -212,7 +221,7 @@ function update(dt,time){
   if(state.u>.985){state.mode='finished';ui.finish.classList.remove('hidden');ui.final.textContent=state.score.toLocaleString('fr-FR')+' POINTS · '+state.rings+' RINGS';}
   for(const r of rings){if(!r.active)continue;const du=Math.abs(r.u-state.u);if(du<.007&&Math.abs(r.lateral-state.lateral)<1.9&&state.jump<4.2){r.active=false;r.mesh.visible=false;state.rings++;state.score+=100;state.boost=Math.min(100,state.boost+2.2);sound('ring');if(state.rings%10===0)showToast(''+state.rings+' RINGS · NICE!');}}
   for(const o of obstacles){if(o.hit)continue;if(Math.abs(o.u-state.u)<.004&&Math.abs(o.lane-state.lateral)<2.4&&state.jump<1.6){o.hit=true;o.mesh.visible=false;state.speed=Math.max(13,state.speed*.56);state.shake=.45;state.combo=0;sound('hit');showToast('WATCH YOUR STEP!');}}
-  for(const b of boosts){if(b.used)continue;if(Math.abs(b.u-state.u)<.004&&Math.abs(state.lateral)<3.5){b.used=true;b.mesh.visible=false;state.boost=Math.min(100,state.boost+28);state.speed=Math.min(53,state.speed+12);showToast('TURBO PAD · +BOOST');sound('boost');}}
+  for(const b of boosts){if(b.used)continue;if(Math.abs(b.u-state.u)<.004&&Math.abs(state.lateral)<3.5){b.used=true;b.mesh.visible=false;state.boost=Math.min(100,state.boost+28);state.speed=Math.min(68,state.speed+16);showToast('TURBO PAD · +BOOST');sound('boost');}}
   state.shake=Math.max(0,state.shake-dt*1.8);
   engineUpdate(state.speed);
  }
@@ -223,19 +232,21 @@ function update(dt,time){
  antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;
  treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});
  for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.05);}
- const camTarget=f.p.clone().addScaledVector(f.n,3.2).addScaledVector(f.t,-13).addScaledVector(f.b,state.lateral*.42);
+ const camTarget=f.p.clone().addScaledVector(f.n,3.0).addScaledVector(f.t,-10.5).addScaledVector(f.b,state.lateral*.42);
  camera.position.lerp(camTarget,1-Math.exp(-dt*3.6));
  camera.up.lerp(f.n,1-Math.exp(-dt*4));
- const look=f.p.clone().addScaledVector(f.t,14).addScaledVector(f.n,2.3);
+ const look=f.p.clone().addScaledVector(f.t,19+state.speed*.12).addScaledVector(f.n,2.3);
  if(state.shake>0)camera.position.add(new THREE.Vector3((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake,0));
  camera.lookAt(look);camera.up.normalize();sky.position.copy(camera.position);
+ const targetFov=62+Math.min(18,Math.max(0,state.speed-30)*.48);
+ camera.fov=lerp(camera.fov,targetFov,1-Math.exp(-dt*2.8));camera.updateProjectionMatrix();
  ui.rings.textContent=String(state.rings).padStart(3,'0');
  ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');
  ui.boost.style.width=state.boost+'%';
  ui.status.textContent=state.mode==='playing'?'PIP · FULL THROTTLE':'ISLANDS OF THE WIND';
  // Recycle atmospheric particles in front of the runner.
  const a=particleGeo.attributes.position;
- for(let i=0;i<particleCount;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);}
+ for(let i=0;i<particleCount;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-state.speed*dt*1.7);}
  a.needsUpdate=true;
 }
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);renderer.render(scene,camera);}
