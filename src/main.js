@@ -244,6 +244,65 @@ function tone(freq,duration=.12,type='sine',volume=.16,slide=0){if(!audioCtx||mu
 function sound(name){if(!audioCtx)return;if(name==='ring'){tone(880,.09,'sine',.11,500);setTimeout(()=>tone(1320,.08,'sine',.07),45);}if(name==='jump')tone(260,.22,'triangle',.17,520);if(name==='boost'){tone(110,.38,'sawtooth',.16,760);}if(name==='hit')tone(180,.2,'square',.12,-90);}
 function engineUpdate(speed){if(engineGain&&audioCtx){engineGain.gain.setTargetAtTime(.018+speed/70*.07,audioCtx.currentTime,.12);engineOsc.frequency.setTargetAtTime(48+speed*2.4,audioCtx.currentTime,.08);}}
 
+
+/* Grand finale: GPU-friendly additive fireworks, triggered once at the finish. */
+const FIREWORK_COUNT=480;
+const fireworkPositions=new Float32Array(FIREWORK_COUNT*3);
+const fireworkColors=new Float32Array(FIREWORK_COUNT*3);
+const fireworkVelocity=Array.from({length:FIREWORK_COUNT},()=>new THREE.Vector3());
+const fireworkLife=new Float32Array(FIREWORK_COUNT);
+const fireworkGeometry=new THREE.BufferGeometry();
+fireworkGeometry.setAttribute('position',new THREE.BufferAttribute(fireworkPositions,3));
+fireworkGeometry.setAttribute('color',new THREE.BufferAttribute(fireworkColors,3));
+fireworkGeometry.setDrawRange(0,0);
+const fireworkMaterial=new THREE.PointsMaterial({size:1.05,vertexColors:true,transparent:true,opacity:.98,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+const fireworkPoints=new THREE.Points(fireworkGeometry,fireworkMaterial);fireworkPoints.frustumCulled=false;scene.add(fireworkPoints);
+const fireworkPalette=[0xff315f,0xffd84a,0x52f7ff,0xffffff,0xb66bff,0x63ff9c,0xff8a35];
+let fireworkBursts=[],fireworksRunning=false,fireworkClock=0,fireworkCursor=0;
+function launchFireworks(){
+ fireworksRunning=true;fireworkClock=0;fireworkBursts=[];
+ const forward=new THREE.Vector3();camera.getWorldDirection(forward);
+ const right=new THREE.Vector3().crossVectors(forward,camera.up).normalize();
+ const up=camera.up.clone().normalize();
+ const base=camera.position.clone().addScaledVector(forward,38).addScaledVector(up,10);
+ for(let b=0;b<7;b++){
+  const center=base.clone().addScaledVector(right,(b-3)*7).addScaledVector(up,(b%2)*5);
+  fireworkBursts.push({at:.18+b*.34,center,color:new THREE.Color(fireworkPalette[b%fireworkPalette.length])});
+ }
+ fireworkCursor=0;fireworkLife.fill(0);fireworkGeometry.setDrawRange(0,FIREWORK_COUNT);
+}
+function updateFireworks(dt){
+ if(!fireworksRunning)return;
+ fireworkClock+=dt;
+ while(fireworkCursor<fireworkBursts.length&&fireworkClock>=fireworkBursts[fireworkCursor].at){
+  const burst=fireworkBursts[fireworkCursor++],start=(fireworkCursor-1)*68;
+  for(let j=0;j<68;j++){
+   const i=start+j;if(i>=FIREWORK_COUNT)break;
+   const dir=new THREE.Vector3(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1).normalize();
+   const speed=9+Math.random()*17;
+   fireworkVelocity[i].copy(dir).multiplyScalar(speed);
+   fireworkPositions[i*3]=burst.center.x;fireworkPositions[i*3+1]=burst.center.y;fireworkPositions[i*3+2]=burst.center.z;
+   const color=burst.color.clone().multiplyScalar(.78+Math.random()*.55);
+   fireworkColors[i*3]=color.r;fireworkColors[i*3+1]=color.g;fireworkColors[i*3+2]=color.b;
+   fireworkLife[i]=1.7+Math.random()*1.1;
+  }
+ }
+ let alive=false;
+ for(let i=0;i<FIREWORK_COUNT;i++){
+  if(fireworkLife[i]<=0)continue;
+  alive=true;fireworkLife[i]-=dt;
+  fireworkVelocity[i].y-=12*dt;
+  fireworkPositions[i*3]+=fireworkVelocity[i].x*dt;
+  fireworkPositions[i*3+1]+=fireworkVelocity[i].y*dt;
+  fireworkPositions[i*3+2]+=fireworkVelocity[i].z*dt;
+ }
+ fireworkGeometry.attributes.position.needsUpdate=true;
+ fireworkGeometry.attributes.color.needsUpdate=true;
+ fireworkMaterial.opacity=Math.max(.08,1-fireworkClock/4.5);
+ if(fireworkClock>4.8||(!alive&&fireworkCursor>=fireworkBursts.length)){
+  fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkMaterial.opacity=.98;
+ }
+}
 const state={mode:'intro',u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,shake:0,finished:false,collisionCooldown:0,jumpLatch:false,tumble:0};
 const state2={u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,shake:0,finished:false,collisionCooldown:0,tumble:0};
 const keys={left:false,right:false,boost:false,jump:false};
@@ -284,7 +343,7 @@ function readControls(player){
 addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gamepad.id||'GAMEPAD')));
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
-function reset(mode=gameMode){gameMode=mode;state.mode='playing';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}hero2.visible=selectedVehicle==='pip'&&gameMode==='duo';toyCar.visible=selectedVehicle==='car';toyCar2.visible=selectedVehicle==='car'&&gameMode==='duo';hero.visible=selectedVehicle==='pip';keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
+function reset(mode=gameMode){fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;state.mode='playing';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}hero2.visible=selectedVehicle==='pip'&&gameMode==='duo';toyCar.visible=selectedVehicle==='car';toyCar2.visible=selectedVehicle==='car'&&gameMode==='duo';hero.visible=selectedVehicle==='pip';keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
 function pause(){if(state.mode==='playing'){state.mode='paused';musicTrack?.pause();ui.pause.classList.remove('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)musicTrack?.play().catch(()=>{});ui.pause.classList.add('hidden');}}
 ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
 ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.32,audioCtx.currentTime,.05);if(musicTrack){if(muted)musicTrack.pause();else if(state.mode==='playing'||state.mode==='intro')musicTrack.play().catch(()=>{});}});
@@ -369,6 +428,7 @@ function resolvePipCollision(dt){
 }
 function poseRacer(st,player,cam,dt,time){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);const spin=st.tumble>0?(1-Math.pow(st.tumble/.78,2))*Math.PI*2:0;player.rotateY(spin);player.rotateZ(Math.sin(time*15)*.025*(st.speed/35));const target=f.p.clone().addScaledVector(f.n,3).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);if(st.shake>0)cam.position.add(new THREE.Vector3((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake,0));cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
 function update(dt,time){
+ updateFireworks(dt);
  pollGamepads();
  waterMat.uniforms.time.value=time;
  if(state.mode==='playing'){
@@ -377,7 +437,7 @@ function update(dt,time){
   for(const o of obstacles){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'hit1':'hit2';if(gameMode==='solo'?o.hit:o[flag])continue;if(Math.abs(o.u-st.u)<.004&&Math.abs(o.lane-st.lateral)<2.4&&st.jump<1.6){if(gameMode==='solo')o.hit=true;else o[flag]=true;o.mesh.visible=gameMode==='solo'||(o.hit1&&o.hit2)?false:true;st.speed=Math.max(13,st.speed*.56);st.shake=.45;st.tumble=.78;st.score=Math.max(0,st.score-100);sound('hit');}}}
   for(const b of boosts){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?b.used:b[flag])continue;if(Math.abs(b.u-st.u)<.004&&Math.abs(st.lateral)<3.5){if(gameMode==='solo')b.used=true;else b[flag]=true;b.mesh.visible=gameMode==='solo'||(b.used1&&b.used2)?false:true;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);sound('boost');}}}
   state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);state.tumble=Math.max(0,state.tumble-dt);state2.tumble=Math.max(0,state2.tumble-dt);
-  if(state.finished&&(gameMode==='solo'||state2.finished)){state.mode='finished';musicTrack?.pause();ui.finish.classList.remove('hidden');const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';ui.final.textContent=gameMode==='duo'?winner+' GAGNE · '+state.score+' / '+state2.score+' PTS':state.score.toLocaleString('fr-FR')+' POINTS · '+state.rings+' RINGS';}
+  if(state.finished&&(gameMode==='solo'||state2.finished)){if(state.mode!=='finished')launchFireworks();state.mode='finished';musicTrack?.pause();ui.finish.classList.remove('hidden');const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';ui.final.textContent=gameMode==='duo'?winner+' GAGNE · '+state.score+' / '+state2.score+' PTS':state.score.toLocaleString('fr-FR')+' POINTS · '+state.rings+' RINGS';}
   if(gameMode==='duo'&&state2.finished&&state.finished){} 
   engineUpdate(Math.max(state.speed,state2.speed));
  }
