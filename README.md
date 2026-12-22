@@ -12,6 +12,7 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 - **12 tremplins actifs** : ils déclenchent une impulsion de saut au passage, avec figures aériennes et bonus de réception.
 - **3 pouvoirs temporaires** : bouclier anti-collision, aimant à rings et turbo.
 - **3 modes** : Classique, Time Attack et Ring Hunt (objectif 25 rings), avec meilleur chrono mémorisé par niveau et mode.
+- **Ghost racer** : fantôme de la meilleure course personnelle, enregistré localement par circuit et véhicule puis rejoué lors de la tentative suivante.
 - **Décors dédiés** : skyline néon, cristaux de glace, arches du canyon et ruines de jungle selon le niveau.
 - Grand final avec feux d'artifice au premier plan et explosions sonores WebAudio.
 - **5 ambiances** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Il s'agit actuellement de variantes d'ambiance visuelle, pas encore de cinq tracés indépendants.
