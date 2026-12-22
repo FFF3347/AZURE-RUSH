@@ -59,10 +59,12 @@ const waterMat=new THREE.ShaderMaterial({
 const water=new THREE.Mesh(waterGeo,waterMat); water.rotation.x=-Math.PI/2; water.position.y=-20; scene.add(water);
 
 const trackPoints=[];
-for(let z=0;z>=-145;z-=12){const f=Math.abs(z)/145; trackPoints.push(new THREE.Vector3(Math.sin(f*2.8)*15,4+Math.sin(f*2.1)*2.5,z));}
-const loopR=23, loopCz=-169, loopCy=27;
-for(let i=0;i<=96;i++){const a=i/96*Math.PI*2; trackPoints.push(new THREE.Vector3(Math.sin(1.0)*15,loopCy-loopR*Math.cos(a),loopCz-loopR*Math.sin(a)));}
-for(let z=-190;z>=-2450;z-=16){const d=Math.abs(z)-190;const f=d/1050;const x=Math.sin(f*3.1+1.1)*21+Math.sin(f*1.35)*9;const y=4+Math.sin(f*5.2)*3.1+Math.sin(f*2.15)*2.2;trackPoints.push(new THREE.Vector3(x,y,z));}
+for(let z=0;z>=-145;z-=8){const f=Math.abs(z)/145;trackPoints.push(new THREE.Vector3(Math.sin(f*2.8)*15,4+Math.sin(f*2.1)*2.5,z));}
+// A true vertical loop with a continuous centerline: the approach and exit share the loop's X position.
+const loopX=Math.sin(1.0)*15,loopR=23,loopCz=-169,loopCy=27;
+for(let i=0;i<=160;i++){const a=i/160*Math.PI*2;trackPoints.push(new THREE.Vector3(loopX,loopCy-loopR*Math.cos(a),loopCz-loopR*Math.sin(a)));}
+// Ease the post-loop track sideways instead of asking the spline to absorb a sudden lateral jump.
+for(let z=-190;z>=-2450;z-=12){const d=Math.abs(z)-190;const f=d/1050;const targetX=Math.sin(f*3.1+1.1)*21+Math.sin(f*1.35)*9;const blend=1-Math.exp(-d/115);const x=loopX+(targetX-loopX)*blend;const y=4+Math.sin(f*5.2)*3.1+Math.sin(f*2.15)*2.2;trackPoints.push(new THREE.Vector3(x,y,z));}
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
 const trackLength=curve.getLength(), segs=3000, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
@@ -71,8 +73,8 @@ for(let i=0;i<=segs;i++){
  const u=i/segs,p=curve.getPointAt(u),t=curve.getTangentAt(u).normalize();
  let n=frames.normals[i].clone().multiplyScalar(frameSign),b=frames.binormals[i].clone().multiplyScalar(frameSign);
  // Lock the vertical loop frame to its analytic radial direction to prevent Frenet-frame twisting at the exit.
- if(p.z<-145&&p.z>-193&&p.y>3&&p.y<52){
-  const radial=new THREE.Vector3(Math.sin(1.0)*15-p.x,loopCy-p.y,loopCz-p.z);
+ if(p.z<-143&&p.z>-195&&p.y>-1&&p.y<55){
+  const radial=new THREE.Vector3(loopX-p.x,loopCy-p.y,loopCz-p.z);
   if(radial.lengthSq()>.001){n.copy(radial.normalize());b.crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();}
  }
  centers.push(p);normals.push(n);binormals.push(b);
