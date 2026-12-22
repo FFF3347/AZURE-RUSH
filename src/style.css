@@ -69,3 +69,12 @@
  .vehicle-grid .level-card strong{font-size:11px}
  .vehicle-grid .level-card small{font-size:9px}
 }
+
+/* GRAND HUIT garage and challenge picker */
+.vehicle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vehicle-grid .level-swatch.neon{background:linear-gradient(120deg,#65faff,#0878cf)}
+.vehicle-grid .level-swatch.frost{background:linear-gradient(120deg,#f3ffff,#8bcdf0)}
+.challenge-picker{margin-top:14px}.challenge-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.challenge-grid .level-card{min-height:54px;justify-content:center}
+.challenge-grid .level-card strong{font-size:10px}.challenge-grid .level-card small{font-size:8px;white-space:normal}
+@media(max-width:700px){.challenge-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.challenge-grid .level-card{padding:7px 5px}.challenge-grid .level-card strong{font-size:8px}.challenge-grid .level-card small{font-size:7px}.vehicle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
