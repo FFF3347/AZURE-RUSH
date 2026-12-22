@@ -54,7 +54,7 @@ const waterGeo=new THREE.PlaneGeometry(2400,2400,1,1);
 const waterMat=new THREE.ShaderMaterial({
   uniforms:{time:{value:0}},
   vertexShader:`varying vec2 vUv; varying vec3 vWorld; void main(){vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vWorld=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform float time; varying vec2 vUv; varying vec3 vWorld; void main(){float a=sin(vWorld.x*.035+time*.65)*.035+sin(vWorld.y*.04-time*.4)*.025; float wave=sin(vWorld.x*.12+vWorld.y*.08+time*1.5)*.018; vec3 c=mix(vec3(.015,.39,.48),vec3(.08,.78,.76),clamp(.42+a+wave,0.0,1.0)); float glint=pow(max(0.0,sin(vWorld.x*.23+vWorld.y*.19+time*2.0)),18.0)*.24; gl_FragColor=vec4(c+glint,1.0);}`,
+  fragmentShader:`uniform float time; varying vec2 vUv; varying vec3 vWorld; void main(){float a=sin(vWorld.x*.035+time*.65)*.035+sin(vWorld.z*.04-time*.4)*.025; float wave=sin(vWorld.x*.12+vWorld.z*.08+time*1.5)*.018; vec3 c=mix(vec3(.015,.39,.48),vec3(.08,.78,.76),clamp(.42+a+wave,0.0,1.0)); float glint=pow(max(0.0,sin(vWorld.x*.23+vWorld.z*.19+time*2.0)),18.0)*.24; gl_FragColor=vec4(c+glint,1.0);}`,
 });
 const water=new THREE.Mesh(waterGeo,waterMat); water.rotation.x=-Math.PI/2; water.position.y=-20; scene.add(water);
 
@@ -80,17 +80,21 @@ function at(u){const i=clamp(Math.round(u*segs),0,segs);return {p:centers[i].clo
 function placeOnTrack(u,lateral=0,normalOffset=0){const f=at(u);return f.p.addScaledVector(f.b,lateral).addScaledVector(f.n,normalOffset);}
 
 const islandMat=materials.rock;
-function makeIsland(x,y,z,s=1,seed=0){
- const group=new THREE.Group();group.position.set(x,y,z);group.scale.setScalar(s);
- const geo=new THREE.IcosahedronGeometry(1,2), pos=geo.attributes.position;
- for(let i=0;i<pos.count;i++){const v=new THREE.Vector3().fromBufferAttribute(pos,i);const noise=Math.sin(v.x*8+seed)*Math.cos(v.z*7-seed)*.075;v.multiplyScalar(1+noise);pos.setXYZ(i,v.x,v.y,v.z);}
- geo.computeVertexNormals();
- const rock=new THREE.Mesh(geo,islandMat);rock.scale.set(12,7,10);rock.castShadow=true;rock.receiveShadow=true;group.add(rock);
- const cap=new THREE.Mesh(new THREE.CylinderGeometry(8.5,10,1.1,10),materials.foliage);cap.position.y=6.2;cap.scale.set(1,.5,1);group.add(cap);
- for(let j=0;j<5;j++){const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),j%2?materials.leaf:materials.foliage);bush.position.set((Math.sin(j*8+seed))*6,7+Math.sin(j*2)*.7,(Math.cos(j*7+seed))*5);bush.scale.set(2.6,1.4,2.4);group.add(bush);}
- scene.add(group);return group;
+const islandGeo=new THREE.IcosahedronGeometry(1,2), islandPos=islandGeo.attributes.position;
+for(let i=0;i<islandPos.count;i++){const v=new THREE.Vector3().fromBufferAttribute(islandPos,i);const n=Math.sin(v.x*8)*Math.cos(v.z*7)*.075;v.multiplyScalar(1+n);islandPos.setXYZ(i,v.x,v.y,v.z);}
+islandGeo.computeVertexNormals();
+const islandCount=55,islandMesh=new THREE.InstancedMesh(islandGeo,islandMat,islandCount);
+const capMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(8.5,10,1.1,10),materials.foliage,islandCount);
+const bushMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),materials.leaf,islandCount*5);
+const islandDummy=new THREE.Object3D();
+for(let i=0;i<islandCount;i++){
+ const z=-25-i*20,side=i%2?1:-1,s=.75+(i%4)*.24,x=side*(35+Math.sin(i*3)*12),y=-8+Math.sin(i*2)*4;
+ islandDummy.position.set(x,y,z);islandDummy.scale.set(12*s,7*s,10*s);islandDummy.rotation.set(0,Math.sin(i)*.12,0);islandDummy.updateMatrix();islandMesh.setMatrixAt(i,islandDummy.matrix);
+ islandDummy.position.set(x,y+6.2*s,z);islandDummy.scale.set(s,.5*s,s);islandDummy.rotation.set(0,0,0);islandDummy.updateMatrix();capMesh.setMatrixAt(i,islandDummy.matrix);
+ for(let j=0;j<5;j++){islandDummy.position.set(x+Math.sin(j*8+i)*6*s,y+(7+Math.sin(j*2)*.7)*s,z+Math.cos(j*7+i)*5*s);islandDummy.scale.set(2.6*s,1.4*s,2.4*s);islandDummy.rotation.set(j*.18,j*.7,0);islandDummy.updateMatrix();bushMesh.setMatrixAt(i*5+j,islandDummy.matrix);}
 }
-for(let i=0;i<55;i++){const z=-25-i*20;const side=i%2?1:-1;makeIsland(side*(35+Math.sin(i*3)*12),-8+Math.sin(i*2)*4,z,.75+(i%4)*.24,i);}
+islandMesh.instanceMatrix.needsUpdate=true;capMesh.instanceMatrix.needsUpdate=true;bushMesh.instanceMatrix.needsUpdate=true;
+islandMesh.castShadow=true;islandMesh.receiveShadow=true;scene.add(islandMesh,capMesh,bushMesh);
 const rockGeo=new THREE.IcosahedronGeometry(1,1);
 const rocks=new THREE.InstancedMesh(rockGeo,materials.rockDark,260);
 const dummy=new THREE.Object3D();
@@ -107,9 +111,15 @@ clouds.instanceMatrix.needsUpdate=true;scene.add(clouds);
 
 // Wind palms and bright coastal plants, instanced to keep draw calls low.
 const palmTrunk=new THREE.CylinderGeometry(.12,.32,7,7), leafGeo=new THREE.ConeGeometry(.42,5.4,5);
-const palms=new THREE.Group();
-for(let i=0;i<75;i++){const z=-Math.random()*1180,side=Math.random()<.5?-1:1,x=side*(15+Math.random()*36);const g=new THREE.Group();g.position.set(x,-2,z);const trunk=new THREE.Mesh(palmTrunk,mat(0x8c7151));trunk.position.y=3.5;trunk.rotation.z=(Math.random()-.5)*.14;g.add(trunk);for(let k=0;k<6;k++){const leaf=new THREE.Mesh(leafGeo,k%2?materials.leaf:materials.foliage);leaf.position.y=7;leaf.rotation.z=Math.PI/2+k*Math.PI/3;leaf.rotation.x=.25;leaf.scale.set(.7,.85,.7);g.add(leaf);}palms.add(g);}
-scene.add(palms);
+const palmCount=75,palmTrunks=new THREE.InstancedMesh(palmTrunk,mat(0x8c7151),palmCount);
+const palmLeaves=new THREE.InstancedMesh(leafGeo,materials.foliage,palmCount*6);
+const palmDummy=new THREE.Object3D();
+for(let i=0;i<palmCount;i++){
+ const z=-Math.random()*1180,side=Math.random()<.5?-1:1,x=side*(15+Math.random()*36),lean=(Math.random()-.5)*.14;
+ palmDummy.position.set(x,1.5,z);palmDummy.rotation.set(0,0,lean);palmDummy.scale.set(1,1,1);palmDummy.updateMatrix();palmTrunks.setMatrixAt(i,palmDummy.matrix);
+ for(let k=0;k<6;k++){palmDummy.position.set(x,5,z);palmDummy.rotation.set(.25,0,Math.PI/2+k*Math.PI/3);palmDummy.scale.set(.7,.85,.7);palmDummy.updateMatrix();palmLeaves.setMatrixAt(i*6+k,palmDummy.matrix);}
+}
+palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;scene.add(palmTrunks,palmLeaves);
 
 // Original hero: PIP, a compact coral-and-ivory crawler bot with expressive cyan visor.
 const hero=new THREE.Group();
@@ -154,15 +164,14 @@ async function loadPBR(id,target){
   const [color,normal,rough]=await Promise.all([pick(/_Color\.jpg$/i),pick(/_NormalGL\.jpg$/i),pick(/_Roughness\.jpg$/i)]);
   const loader=new THREE.TextureLoader();
   const load=(url)=>new Promise((resolve,reject)=>loader.load(url,resolve,undefined,reject));
-  if(color){target.map=await load(color);target.map.colorSpace=THREE.SRGBColorSpace;target.map.wrapS=target.map.wrapT=THREE.RepeatWrapping;target.map.repeat.set(3,3);}
+  if(color){target.map=await load(color);target.color.set(0xffffff);target.map.colorSpace=THREE.SRGBColorSpace;target.map.wrapS=target.map.wrapT=THREE.RepeatWrapping;target.map.repeat.set(3,3);}
   if(normal){target.normalMap=await load(normal);target.normalMap.wrapS=target.normalMap.wrapT=THREE.RepeatWrapping;target.normalScale.set(.65,.65);}
   if(rough){target.roughnessMap=await load(rough);target.roughnessMap.wrapS=target.roughnessMap.wrapT=THREE.RepeatWrapping;}
   target.needsUpdate=true;
   $('loading-note').textContent='TEXTURES PBR CC0 CHARGÉES · '+id.toUpperCase();
  }catch(err){console.warn('PBR '+id+' unavailable',err);$('loading-note').textContent='TEXTURES PBR EN RETRY · '+id.toUpperCase();}
 }
-const rockPBR=islandMat;rockPBR.color.set(0xffffff);const roadPBR=materials.road.clone();roadPBR.color.set(0xffffff);
-islandMat.color.set(0xffffff);
+const rockPBR=islandMat;const roadPBR=materials.road.clone();
 loadPBR('Rock054',rockPBR);
 loadPBR('Concrete042D',roadPBR).then(()=>{road.material=roadPBR;});
 const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{materials.rail.map=metalPBR.map;materials.rail.normalMap=metalPBR.normalMap;materials.rail.roughnessMap=metalPBR.roughnessMap;materials.rail.needsUpdate=true;});
@@ -218,7 +227,7 @@ function update(dt,time){
  camera.up.lerp(f.n,1-Math.exp(-dt*4));
  const look=f.p.clone().addScaledVector(f.t,14).addScaledVector(f.n,2.3);
  if(state.shake>0)camera.position.add(new THREE.Vector3((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake,0));
- camera.lookAt(look);sky.position.copy(camera.position);
+ camera.lookAt(look);camera.up.normalize();sky.position.copy(camera.position);
  ui.rings.textContent=String(state.rings).padStart(3,'0');
  ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');
  ui.boost.style.width=state.boost+'%';
