@@ -51,10 +51,14 @@ La correspondance dépend du navigateur et du profil standard exposé par le pil
 
 - **Solo** : une course.
 - **Deux joueurs** : course simultanée sur le même circuit, écran partagé.
-- **Véhicules** : Pip ou TOY RACER (voiture miniature).
+- **Garage** : Pip, TOY RACER, NEON GT et FROST BUGGY.
+- **Figures aériennes** : en saut, diriger à gauche ou à droite pour déclencher une rotation et gagner des points à la réception.
+- **Pouvoirs** : bouclier (absorbe un choc), aimant (élargit la collecte des rings) et turbo (vitesse maximale temporairement augmentée).
+- **Défis** : Classique, Time Attack et Ring Hunt (25 rings). Le meilleur chrono est mémorisé localement par niveau et défi.
 - **Circuit** : distance augmentée de 200 % (environ 3 fois la longueur initiale), quatre loopings verticaux et virages amples.
 - **Tremplins** : 12 rampes réparties sur le parcours, avec impulsion de saut au franchissement.
 - **Finale** : feu d'artifice multicolore en premier plan, avec bruitages d'explosion synchronisés (désactivables avec le son).
+- **Environnements** : bâtiments néon, cristaux glacés, arches rocheuses ou colonnes de ruines sont ajoutés selon le circuit.
 - **Niveaux** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Les niveaux proposent cinq ambiances visuelles ; leurs tracés ne sont pas encore cinq circuits indépendants.
 
 ## Dépannage rapide
