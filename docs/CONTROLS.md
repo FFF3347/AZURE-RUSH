@@ -1,0 +1,62 @@
+# AZURE RUSH — commandes et compatibilité
+
+## Jouer sur mobile (iPhone / iPad)
+
+Les commandes tactiles sont affichées sur les appareils à écran tactile :
+
+- **Joystick analogique à gauche** : diriger le véhicule/personnage vers la gauche ou la droite. L'inclinaison horizontale détermine l'intensité de la direction.
+- **JUMP** : sauter.
+- **BOOST** : activer le boost lorsqu'il reste de la jauge.
+
+Le joystick virtuel est destiné au joueur 1. Son entrée est fusionnée avec les commandes clavier et les manettes physiques.
+
+**État de validation :** les événements Pointer et les événements tactiles Safari (touchstart, touchmove, touchend, touchcancel) sont pris en charge dans le code. Le bon fonctionnement du pilotage sur iPhone doit encore être confirmé en test réel ; la simple animation visuelle du stick ne suffit pas à valider la commande.
+
+Conseil de test : lancer une course, déplacer le stick franchement à gauche puis à droite et vérifier que Pip/TOY RACER se décale sur la piste. Relâcher le stick doit recentrer le curseur et neutraliser la direction.
+
+## Clavier — solo
+
+| Action | Commande |
+|---|---|
+| Gauche / droite | Flèches ← → ou A / D |
+| Saut | Espace |
+| Boost | Maj (Shift) ou X |
+| Pause / reprise | Échap |
+
+## Clavier — deux joueurs (PC)
+
+Le mode deux joueurs utilise un écran partagé et deux caméras indépendantes.
+
+| Action | Joueur 1 | Joueur 2 |
+|---|---|---|
+| Gauche / droite | A / D | ← / → |
+| Saut | W | ↑ |
+| Boost | Maj (Shift) | Entrée |
+
+Le mode deux joueurs est réservé au PC dans l'interface actuelle.
+
+## Manettes — Gamepad API
+
+Le jeu interroge les manettes via l'API standard navigator.getGamepads().
+
+- **Joueur 1** : première manette détectée (index 0).
+- **Joueur 2** : deuxième manette détectée (index 1), en mode deux joueurs.
+- Direction : axe horizontal du stick gauche (zone morte 0,20) ou croix directionnelle gauche/droite.
+- Saut : bouton A (index 0) ou Y (index 3).
+- Boost : boutons B (index 1), X (index 2), gâchette droite (index 7) ou RB (index 5).
+
+La correspondance dépend du navigateur et du profil standard exposé par le pilote. Une manette Xbox 360 est utilisable si Windows et le navigateur la présentent avec un mapping standard. Le jeu affiche une notification lors de la connexion ou déconnexion d'une manette.
+
+## Modes et contenu
+
+- **Solo** : une course.
+- **Deux joueurs** : course simultanée sur le même circuit, écran partagé.
+- **Véhicules** : Pip ou TOY RACER (voiture miniature).
+- **Niveaux** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Les niveaux proposent cinq ambiances visuelles ; leurs tracés ne sont pas encore cinq circuits indépendants.
+
+## Dépannage rapide
+
+1. Vérifier que la course a bien démarré (les commandes ne pilotent pas le menu).
+2. Sur mobile, vérifier que les commandes tactiles sont visibles au bas de l'écran.
+3. Sur PC, vérifier que la manette apparaît dans les paramètres de contrôleurs du navigateur/du système.
+4. Après une publication, recharger complètement la page pour récupérer les derniers fichiers.
