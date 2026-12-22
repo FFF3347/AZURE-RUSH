@@ -268,14 +268,15 @@ function pollGamepads(){gamepads=Array.from(navigator.getGamepads?.()||[]);}
 function readControls(player){
  const keyboard=player===0?keys:keys2;
  const pad=gamepads[player];
- if(!pad)return keyboard;
- const buttons=pad.buttons||[],axes=pad.axes||[];
+ const buttons=pad?.buttons||[],axes=pad?.axes||[];
  const pressed=i=>!!buttons[i]&&(buttons[i].pressed||(buttons[i].value||0)>.45);
  const steer=Number.isFinite(axes[0])?axes[0]:0;
  const dead=.2;
+ // The on-screen analog stick is player one's steering input, even without a physical gamepad.
+ const touchSteer=player===0?analogX:0;
  return {
-  left:keyboard.left||steer< -dead||pressed(14),
-  right:keyboard.right||steer>dead||pressed(15),
+  left:keyboard.left||steer< -dead||pressed(14)||touchSteer<-.16,
+  right:keyboard.right||steer>dead||pressed(15)||touchSteer>.16,
   boost:keyboard.boost||pressed(1)||pressed(2)||pressed(7)||pressed(5),
   jump:keyboard.jump||pressed(0)||pressed(3)
  };
