@@ -55,6 +55,7 @@ La correspondance dépend du navigateur et du profil standard exposé par le pil
 - **Figures aériennes** : en saut, diriger à gauche ou à droite pour déclencher une rotation et gagner des points à la réception.
 - **Pouvoirs** : bouclier (absorbe un choc), aimant (élargit la collecte des rings) et turbo (vitesse maximale temporairement augmentée).
 - **Défis** : Classique, Time Attack et Ring Hunt (25 rings). Le meilleur chrono est mémorisé localement par niveau et défi.
+- **Ghost racer** : la meilleure trajectoire personnelle est enregistrée sur l'appareil et affichée comme un véhicule fantôme translucide lors de la tentative suivante, pour comparer sa trajectoire.
 - **Circuit** : distance augmentée de 200 % (environ 3 fois la longueur initiale), quatre loopings verticaux et virages amples.
 - **Tremplins** : 12 rampes réparties sur le parcours, avec impulsion de saut au franchissement.
 - **Finale** : feu d'artifice multicolore en premier plan, avec bruitages d'explosion synchronisés (désactivables avec le son).
