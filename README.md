@@ -8,7 +8,9 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 
 ## Fonctionnalités
 
-- Course 3D temps réel avec Three.js, piste à défilement rapide, looping, obstacles, anneaux et boosts.
+- Course 3D temps réel avec Three.js, tracé allongé de 200 % (+200 %, soit environ trois fois la distance initiale), quatre loopings verticaux, virages amples, obstacles, anneaux et boosts.
+- **12 tremplins actifs** : ils déclenchent une impulsion de saut au passage.
+- Grand final avec feux d'artifice au premier plan et explosions sonores WebAudio.
 - **5 ambiances** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Il s'agit actuellement de variantes d'ambiance visuelle, pas encore de cinq tracés indépendants.
 - **2 véhicules** : Pip et TOY RACER, une voiture miniature modélisée dans le jeu.
 - **Solo** et **deux joueurs sur PC**, avec écran partagé et caméras indépendantes.
