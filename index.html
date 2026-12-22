@@ -27,7 +27,14 @@
       <div class="eyebrow"><span></span> ISLANDS OF THE WIND · STAGE 01</div>
       <h1>CHASE THE<br><em>HORIZON.</em></h1>
       <p>Un robot. Une côte infinie. Aucune limite.</p>
-      <div class="menu-actions"><button id="start" class="primary-btn">LANCER LA COURSE <span>↗</span></button><button id="settings-open" class="secondary-btn">⚙ RÉGLAGES</button></div>
+      <div class="menu-actions"><button id="start" class="primary-btn">LANCER EN SOLO <span>↗</span></button><button id="duo-start" class="secondary-btn">⚡ 2 JOUEURS</button><button id="settings-open" class="secondary-btn">⚙ RÉGLAGES</button></div>
+      <div class="level-picker"><div class="level-title">CHOISIS TON CIRCUIT</div><div class="level-grid">
+        <button class="level-card active" data-level="azure"><i class="level-swatch azure"></i><strong>AZURE COAST</strong><small>Îles tropicales · Jour</small></button>
+        <button class="level-card" data-level="neon"><i class="level-swatch neon"></i><strong>NEON BAY</strong><small>Métropole · Nuit</small></button>
+        <button class="level-card" data-level="frost"><i class="level-swatch frost"></i><strong>FROSTLINE</strong><small>Glaciers · Aurore</small></button>
+        <button class="level-card" data-level="canyon"><i class="level-swatch canyon"></i><strong>RED CANYON</strong><small>Désert · Crépuscule</small></button>
+        <button class="level-card" data-level="emerald"><i class="level-swatch emerald"></i><strong>EMERALD RUINS</strong><small>Jungle · Brume</small></button>
+      </div></div>
       <div class="controls-hint"><kbd>←</kbd><kbd>→</kbd> PILOTER <kbd>ESPACE</kbd> SAUTER <kbd>SHIFT</kbd> BOOST</div>
       <div class="loading-note" id="loading-note">PRÉPARATION DU CIRCUIT 3D…</div>
     </section>
@@ -47,6 +54,8 @@
       <p class="settings-description" id="settings-description">Les réglages s'adaptent à ton appareil.</p>
       <div class="settings-footer"><span>Les choix sont mémorisés sur cet appareil.</span><button id="settings-reset" class="text-btn">RÉINITIALISER</button></div>
     </section>
+    <div class="duo-hud hidden" id="duo-hud"><div class="duo-player"><b>P1 · PIP</b><span id="p1-speed">000 KM/H</span><small id="p1-rings">0 RINGS</small></div><div class="duo-player"><b>P2 · PIP</b><span id="p2-speed">000 KM/H</span><small id="p2-rings">0 RINGS</small></div></div>
+    <div class="split-divider hidden" id="split-divider"></div>
     <div class="bottom-left"><span class="live-dot"></span><span id="status">ISLANDS OF THE WIND</span><span class="separator">/</span><span>60 FPS TARGET</span></div>
     <div class="bottom-right"><button id="sound-toggle" aria-label="Activer ou couper le son">♪ SON ON</button><button id="restart">↻ RESTART</button></div>
     <div class="touch-controls" id="touch-controls">
