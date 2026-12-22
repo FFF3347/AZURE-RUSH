@@ -66,7 +66,8 @@ for(let z=-190;z>=-2450;z-=16){const d=Math.abs(z)-190;const f=d/1050;const x=Ma
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
 const trackLength=curve.getLength(), segs=3000, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
-const frameSign=frames.normals[0].y<0?-1:1;\nfor(let i=0;i<=segs;i++){const u=i/segs; centers.push(curve.getPointAt(u)); normals.push(frames.normals[i].clone().multiplyScalar(frameSign)); binormals.push(frames.binormals[i].clone().multiplyScalar(frameSign));}
+const frameSign=frames.normals[0].y<0?-1:1;
+for(let i=0;i<=segs;i++){const u=i/segs; centers.push(curve.getPointAt(u)); normals.push(frames.normals[i].clone().multiplyScalar(frameSign)); binormals.push(frames.binormals[i].clone().multiplyScalar(frameSign));}
 function makeRibbon(){
  const positions=[],uvs=[],indices=[]; const half=5.8;
  for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i]; for(let j=0;j<=4;j++){const v=j/4*2-1; const p=c.clone().addScaledVector(b,v*half).addScaledVector(n,.02); positions.push(p.x,p.y,p.z); uvs.push(v*.5+.5,i/28);}}
