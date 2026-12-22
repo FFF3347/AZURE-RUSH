@@ -37,7 +37,8 @@ const skyMat=new THREE.ShaderMaterial({
  fragmentShader:`varying vec3 vDir;uniform vec3 sunDir;void main(){float h=max(vDir.y,0.0);vec3 horizon=vec3(.70,.91,.94);vec3 zenith=vec3(.16,.56,.84);vec3 c=mix(horizon,zenith,smoothstep(0.0,.82,h));float glow=pow(max(dot(normalize(vDir),normalize(sunDir)),0.0),24.0);c+=vec3(1.0,.72,.42)*glow*.42;gl_FragColor=vec4(c,1.0);}`
 });
 const sky=new THREE.Mesh(skyGeo,skyMat);sky.renderOrder=-10;scene.add(sky);
-\nconst sunBall = new THREE.Mesh(new THREE.SphereGeometry(8,24,16),new THREE.MeshBasicMaterial({color:0xffe6a1}));
+
+const sunBall = new THREE.Mesh(new THREE.SphereGeometry(8,24,16),new THREE.MeshBasicMaterial({color:0xffe6a1}));
 sunBall.position.set(-145,105,-260); scene.add(sunBall);
 
 const mat = (color,roughness=.7,metalness=0,extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
@@ -94,7 +95,8 @@ const rockGeo=new THREE.IcosahedronGeometry(1,1);
 const rocks=new THREE.InstancedMesh(rockGeo,materials.rockDark,260);
 const dummy=new THREE.Object3D();
 for(let i=0;i<260;i++){const z=-Math.random()*1180-10,side=Math.random()<.5?-1:1;dummy.position.set(side*(20+Math.random()*65),-7+Math.random()*5,z);dummy.scale.set(2+Math.random()*8,3+Math.random()*13,2+Math.random()*9);dummy.rotation.set(Math.random(),Math.random()*6,Math.random());dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
-rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;scene.add(rocks);\n
+rocks.instanceMatrix.needsUpdate=true;rocks.castShadow=true;scene.add(rocks);
+
 // Soft 3D cloud clusters: instanced, fully dynamic scene geometry.
 const cloudGeo=new THREE.SphereGeometry(1,10,7);
 const cloudMat=new THREE.MeshBasicMaterial({color:0xf2fcff,transparent:true,opacity:.48,depthWrite:false});
