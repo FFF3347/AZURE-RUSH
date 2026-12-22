@@ -52,6 +52,9 @@ La correspondance dépend du navigateur et du profil standard exposé par le pil
 - **Solo** : une course.
 - **Deux joueurs** : course simultanée sur le même circuit, écran partagé.
 - **Véhicules** : Pip ou TOY RACER (voiture miniature).
+- **Circuit** : distance augmentée de 200 % (environ 3 fois la longueur initiale), quatre loopings verticaux et virages amples.
+- **Tremplins** : 12 rampes réparties sur le parcours, avec impulsion de saut au franchissement.
+- **Finale** : feu d'artifice multicolore en premier plan, avec bruitages d'explosion synchronisés (désactivables avec le son).
 - **Niveaux** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Les niveaux proposent cinq ambiances visuelles ; leurs tracés ne sont pas encore cinq circuits indépendants.
 
 ## Dépannage rapide
