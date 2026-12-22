@@ -27,12 +27,25 @@
       <div class="eyebrow"><span></span> ISLANDS OF THE WIND · STAGE 01</div>
       <h1>CHASE THE<br><em>HORIZON.</em></h1>
       <p>Un robot. Une côte infinie. Aucune limite.</p>
-      <button id="start" class="primary-btn">LANCER LA COURSE <span>↗</span></button>
+      <div class="menu-actions"><button id="start" class="primary-btn">LANCER LA COURSE <span>↗</span></button><button id="settings-open" class="secondary-btn">⚙ RÉGLAGES</button></div>
       <div class="controls-hint"><kbd>←</kbd><kbd>→</kbd> PILOTER <kbd>ESPACE</kbd> SAUTER <kbd>SHIFT</kbd> BOOST</div>
       <div class="loading-note" id="loading-note">PRÉPARATION DU CIRCUIT 3D…</div>
     </section>
     <section class="pause-panel hidden" id="pause-panel">
-      <div class="eyebrow">TAKE A BREATH</div><h2>PAUSE</h2><p>La côte peut attendre.</p><button id="resume" class="primary-btn">REPRENDRE <span>↗</span></button>
+      <div class="eyebrow">TAKE A BREATH</div><h2>PAUSE</h2><p>La côte peut attendre.</p><div class="menu-actions centered"><button id="resume" class="primary-btn">REPRENDRE <span>↗</span></button><button id="pause-settings" class="secondary-btn">⚙ RÉGLAGES</button></div>
+    </section>
+    <section class="settings-panel hidden" id="settings-panel" aria-label="Réglages graphiques">
+      <div class="settings-heading"><div><div class="eyebrow">AZURE RUSH · OPTIONS</div><h2>RÉGLAGES</h2></div><button id="settings-close" class="close-btn" aria-label="Fermer les réglages">✕</button></div>
+      <p class="settings-device" id="settings-device">Appareil détecté</p>
+      <div class="settings-label">QUALITÉ GRAPHIQUE</div>
+      <div class="quality-options">
+        <button data-quality="auto" class="quality-btn"><strong>AUTO</strong><small>Recommandé</small></button>
+        <button data-quality="eco" class="quality-btn"><strong>ÉCO</strong><small>Fluidité</small></button>
+        <button data-quality="balanced" class="quality-btn"><strong>ÉQUILIBRÉ</strong><small>Qualité / FPS</small></button>
+        <button data-quality="high" class="quality-btn"><strong>ÉLEVÉ</strong><small>Maximum visuel</small></button>
+      </div>
+      <p class="settings-description" id="settings-description">Les réglages s'adaptent à ton appareil.</p>
+      <div class="settings-footer"><span>Les choix sont mémorisés sur cet appareil.</span><button id="settings-reset" class="text-btn">RÉINITIALISER</button></div>
     </section>
     <div class="bottom-left"><span class="live-dot"></span><span id="status">ISLANDS OF THE WIND</span><span class="separator">/</span><span>60 FPS TARGET</span></div>
     <div class="bottom-right"><button id="sound-toggle" aria-label="Activer ou couper le son">♪ SON ON</button><button id="restart">↻ RESTART</button></div>
