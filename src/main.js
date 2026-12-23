@@ -100,24 +100,35 @@ const routeY=z=>{const f=Math.abs(z)/Math.abs(COURSE_END);return 4+Math.sin(f*17
 const trackPoints=[];
 for(let z=0;z>=-145;z-=8)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const loopSpecs=[-169,-2200,-4400,-6600].map((z,i)=>({x:routeX(z),z,y:27+(i%2)*1.5,r:23}));
+const LOOP_EXIT_LATERAL=22;
 function appendLoop(loop){
- // Open helical loop: the exit is displaced 18 world units down-track from
- // the entrance. The racer therefore never has to pass through the same
- // physical departure point when completing the loop.
- const exitOffset=50;
+ // A vertical loop with a lateral (X) exit offset. Keeping forward progress
+ // in Z avoids stretching the loop along the driving direction.
  for(let i=0;i<=192;i++){
-  const a=i/192*Math.PI*2,progress=a/(Math.PI*2);
-  trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-exitOffset*progress));
+  const progress=i/192,a=progress*Math.PI*2;
+  trackPoints.push(new THREE.Vector3(loop.x+LOOP_EXIT_LATERAL*progress,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)));
  }
 }
-appendLoop(loopSpecs[0]);
-let previousZ=loopSpecs[0].z-95;
-for(let li=1;li<loopSpecs.length;li++){
- const next=loopSpecs[li];
- for(let z=previousZ;z>=next.z;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
- appendLoop(next);previousZ=next.z-95;
+function appendLoopExit(loop){
+ // Blend the offset exit back into the normal route over a broad, smooth lead-out.
+ const exitX=loop.x+LOOP_EXIT_LATERAL,exitY=loop.y-loop.r;
+ for(let k=1;k<=10;k++){
+  const q=k/10,z=loop.z-80*q;
+  trackPoints.push(new THREE.Vector3(
+   THREE.MathUtils.lerp(exitX,routeX(z),q),
+   THREE.MathUtils.lerp(exitY,routeY(z),q),
+   z
+  ));
+ }
 }
-for(let z=previousZ;z>=COURSE_END;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
+let previousZ=-145;
+for(const loop of loopSpecs){
+ for(let z=previousZ-10;z>loop.z;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
+ appendLoop(loop);
+ appendLoopExit(loop);
+ previousZ=loop.z-80;
+}
+for(let z=previousZ-10;z>=COURSE_END;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
 const trackLength=curve.getLength(), segs=5400, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
@@ -126,7 +137,7 @@ const loopFrameSamples=loopSpecs.map(loop=>Array.from({length:193},(_,i)=>{
  const progress=i/192,a=progress*Math.PI*2;
  return {
   progress,
-  point:new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-50*progress),
+  point:new THREE.Vector3(loop.x+LOOP_EXIT_LATERAL*progress,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)),
   inward:new THREE.Vector3(0,Math.cos(a),Math.sin(a))
  };
 }));
