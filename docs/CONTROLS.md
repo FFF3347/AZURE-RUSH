@@ -57,7 +57,8 @@ La correspondance dépend du navigateur et du profil standard exposé par le pil
 - **Défis** : Classique, Time Attack et Ring Hunt (25 rings). Le meilleur chrono est mémorisé localement par niveau et défi.
 - **Ghost racer** : la meilleure trajectoire personnelle est enregistrée sur l'appareil et affichée comme un véhicule fantôme translucide lors de la tentative suivante, pour comparer sa trajectoire.
 - **Circuit** : distance augmentée de 200 % (environ 3 fois la longueur initiale), quatre loopings verticaux et virages amples.
-- **Tremplins** : 12 rampes réparties sur le parcours, avec impulsion de saut au franchissement.
+- **Tremplins** : 12 rampes réparties sur le parcours, élargies à 11,45 unités pour couvrir presque toute la largeur de piste (11,6 unités). Elles déclenchent une impulsion de saut au franchissement.
+- **Obstacles** : les anciens carrés rouges sont remplacés par 54 amas de rochers irréguliers. Leur échelle globale a été portée à 1,55 (soit +55 %), sans modifier les règles de collision.
 - **Finale** : feu d'artifice multicolore en premier plan, avec bruitages d'explosion synchronisés (désactivables avec le son).
 - **Environnements** : bâtiments néon, cristaux glacés, arches rocheuses ou colonnes de ruines sont ajoutés selon le circuit.
 - **Niveaux** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Les niveaux proposent cinq ambiances visuelles ; leurs tracés ne sont pas encore cinq circuits indépendants.
