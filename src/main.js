@@ -129,7 +129,9 @@ for(let i=0;i<=segs;i++){
   const radiusError=Math.abs(radial.length()-loop.r);
   if(radiusError<5 && p.y>-2 && p.y<58){
    radial.addScaledVector(t,-radial.dot(t)).normalize();
-   if(radial.dot(n)<0) radial.negate();
+   // The radial vector is deliberately kept inward (toward the loop centre).
+   // Flipping it to match the Frenet normal can turn the road outward halfway
+   // around the loop, making the racer appear to cross the track/wall.
    const w=1-THREE.MathUtils.smoothstep(radiusError,1.5,5);
    n.lerp(radial,w).normalize();
    b.crossVectors(t,n).normalize();
