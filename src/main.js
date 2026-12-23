@@ -122,10 +122,37 @@ const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
 const trackLength=curve.getLength(), segs=5400, frames=curve.computeFrenetFrames(segs,false);
 const centers=[], normals=[], binormals=[];
 const frameSign=frames.normals[0].y<0?-1:1;
+const loopFrameSamples=loopSpecs.map(loop=>Array.from({length:193},(_,i)=>{
+ const progress=i/192,a=progress*Math.PI*2;
+ return {
+  progress,
+  point:new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-18*progress),
+  inward:new THREE.Vector3(0,Math.cos(a),Math.sin(a))
+ };
+}));
 for(let i=0;i<=segs;i++){
- const n=frames.normals[i].clone().multiplyScalar(frameSign);
- const b=frames.binormals[i].clone().multiplyScalar(frameSign);
- centers.push(curve.getPointAt(i/segs));
+ const u=i/segs,p=curve.getPointAt(u),t=curve.getTangentAt(u).normalize();
+ let n=frames.normals[i].clone().multiplyScalar(frameSign);
+ let b=frames.binormals[i].clone().multiplyScalar(frameSign);
+ // Find the closest authored point on each helical loop. Using the nearest
+ // sample preserves the 0..2π phase at the exit; deriving the phase from
+ // atan2(z,y) wrapped the final sample back to the entrance angle.
+ let bestDistanceSq=16,bestLoop=null,bestSample=null;
+ for(let li=0;li<loopFrameSamples.length;li++){
+  const samples=loopFrameSamples[li];
+  for(let j=0;j<samples.length;j++){
+   const sample=samples[j],d=p.distanceToSquared(sample.point);
+   if(d<bestDistanceSq){bestDistanceSq=d;bestLoop=loopSpecs[li];bestSample=sample;}
+  }
+ }
+ if(bestLoop&&bestSample){
+  const radial=bestSample.inward.clone();
+  radial.addScaledVector(t,-radial.dot(t)).normalize();
+  n.copy(radial);
+  b.crossVectors(t,n).normalize();
+  n.crossVectors(b,t).normalize();
+ }
+ centers.push(p);
  normals.push(n);
  binormals.push(b);
 }
