@@ -203,6 +203,65 @@ function tubeAlong(offset,width,material){
  const m=new THREE.Mesh(g,material);m.castShadow=true;scene.add(m);return m;
 }
 tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
+
+// OutRun-style elevated forks: each junction offers a visible upper bypass
+// that climbs away from the main road, crosses above it, then rejoins.
+const elevatedForks=[-1120,-3280,-5480];
+function buildElevatedFork(startZ,index){
+ const points=[];
+ const span=270,steps=96;
+ for(let i=0;i<=steps;i++){
+  const q=i/steps,z=startZ-span*q;
+  const arch=Math.sin(Math.PI*q);
+  const side=(index%2===0?1:-1);
+  const x=routeX(z)+side*14*arch;
+  const y=routeY(z)+19*Math.pow(arch,.82);
+  points.push(new THREE.Vector3(x,y,z));
+ }
+ const path=new THREE.CatmullRomCurve3(points,false,'centripetal',.5);
+ const count=180,half=4.65,positions=[],uvs=[],indices=[];
+ const sampled=path.getSpacedPoints(count);
+ for(let i=0;i<=count;i++){
+  const p=sampled[i],t=path.getTangentAt(i/count).normalize();
+  const up=new THREE.Vector3(0,1,0);
+  let n=up.clone().addScaledVector(t,-up.dot(t));
+  if(n.lengthSq()<.05)n.set(0,0,1);else n.normalize();
+  const b=new THREE.Vector3().crossVectors(t,n).normalize();
+  n.crossVectors(b,t).normalize();
+  for(let j=0;j<=4;j++){
+   const v=j/4*2-1,edge=p.clone().addScaledVector(b,v*half).addScaledVector(n,.12);
+   positions.push(edge.x,edge.y,edge.z);uvs.push(j/4,i/12);
+  }
+ }
+ for(let i=0;i<count;i++)for(let j=0;j<4;j++){
+  const a=i*5+j,b=a+5;indices.push(a,a+1,b,b,a+1,b+1);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+ geo.setIndex(indices);geo.computeVertexNormals();
+ const deck=new THREE.Mesh(geo,materials.road);deck.receiveShadow=true;deck.castShadow=true;scene.add(deck);
+ const railPoints=path.getSpacedPoints(count);
+ for(const side of [-1,1]){
+  const railPath=new THREE.CatmullRomCurve3(railPoints.map((p,i)=>{
+   const t=path.getTangentAt(i/count).normalize();
+   const b=new THREE.Vector3().crossVectors(t,new THREE.Vector3(0,1,0)).normalize();
+   return p.clone().addScaledVector(b,side*4.55).add(new THREE.Vector3(0,.52,0));
+  }),false,'centripetal',.5);
+  const rail=new THREE.Mesh(new THREE.TubeGeometry(railPath,count,.19,7,false),materials.rail);
+  rail.castShadow=true;scene.add(rail);
+ }
+ // Bright entry/exit chevrons make the split and reunion readable at speed.
+ for(const q of [.08,.92]){
+  const p=path.getPointAt(q),t=path.getTangentAt(q).normalize();
+  const gate=new THREE.Mesh(new THREE.TorusGeometry(5.15,.22,8,28),materials.cyan);
+  gate.position.copy(p).add(new THREE.Vector3(0,.9,0));
+  gate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),t);
+  scene.add(gate);
+ }
+}
+elevatedForks.forEach(buildElevatedFork);
+
 function at(u){const v=clamp(u,0,1),x=v*segs,i=Math.min(segs-1,Math.floor(x)),a=x-i,t=curve.getTangentAt(v).normalize(),p=curve.getPointAt(v),n=normals[i].clone().lerp(normals[i+1],a);n.addScaledVector(t,-n.dot(t)).normalize();const b=new THREE.Vector3().crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();return {p,n,b,t};}
 function placeOnTrack(u,lateral=0,normalOffset=0){const f=at(u);return f.p.addScaledVector(f.b,lateral).addScaledVector(f.n,normalOffset);}
 
