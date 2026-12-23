@@ -101,13 +101,17 @@ const trackPoints=[];
 for(let z=0;z>=-145;z-=8)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const loopSpecs=[-169,-2200,-4400,-6600].map((z,i)=>({x:routeX(z),z,y:27+(i%2)*1.5,r:23}));
 function appendLoop(loop){
- // The loop is sampled without a duplicate endpoint: a short tangent exit
- // avoids a zero-length Catmull-Rom segment that folds the road at the seam.
- for(let i=0;i<192;i++){const a=i/192*Math.PI*2;trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)));}
- trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r,loop.z-4));
+ // Open helical loop: the exit is displaced 18 world units down-track from
+ // the entrance. The racer therefore never has to pass through the same
+ // physical departure point when completing the loop.
+ const exitOffset=18;
+ for(let i=0;i<=192;i++){
+  const a=i/192*Math.PI*2,progress=a/(Math.PI*2);
+  trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-exitOffset*progress));
+ }
 }
 appendLoop(loopSpecs[0]);
-let previousZ=loopSpecs[0].z-24;
+let previousZ=loopSpecs[0].z-30;
 for(let li=1;li<loopSpecs.length;li++){
  const next=loopSpecs[li];
  for(let z=previousZ;z>=next.z;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
@@ -125,13 +129,16 @@ for(let i=0;i<=segs;i++){
  // on the circular loop. A simple Z-window also captured the approach/exit
  // straights and twisted the road sideways before/after the loop.
  for(const loop of loopSpecs){
-  const radial=new THREE.Vector3(loop.x-p.x,loop.y-p.y,loop.z-p.z);
+  // Estimate angular progress, then compensate for the loop's longitudinal
+  // drift so the inward normal follows the helical centreline rather than
+  // the entrance circle.
+  let angle=Math.atan2(-(p.z-loop.z),loop.y-p.y);
+  if(angle<0)angle+=Math.PI*2;
+  const adjustedCenterZ=loop.z-18*(angle/(Math.PI*2));
+  const radial=new THREE.Vector3(loop.x-p.x,loop.y-p.y,adjustedCenterZ-p.z);
   const radiusError=Math.abs(radial.length()-loop.r);
   if(radiusError<5 && p.y>-2 && p.y<58){
    radial.addScaledVector(t,-radial.dot(t)).normalize();
-   // The radial vector is deliberately kept inward (toward the loop centre).
-   // Flipping it to match the Frenet normal can turn the road outward halfway
-   // around the loop, making the racer appear to cross the track/wall.
    const w=1-THREE.MathUtils.smoothstep(radiusError,1.5,5);
    n.lerp(radial,w).normalize();
    b.crossVectors(t,n).normalize();
