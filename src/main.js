@@ -115,7 +115,7 @@ let previousZ=loopSpecs[0].z-30;
 for(let li=1;li<loopSpecs.length;li++){
  const next=loopSpecs[li];
  for(let z=previousZ;z>=next.z;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
- appendLoop(next);previousZ=next.z-24;
+ appendLoop(next);previousZ=next.z-30;
 }
 for(let z=previousZ;z>=COURSE_END;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
@@ -123,30 +123,11 @@ const trackLength=curve.getLength(), segs=5400, frames=curve.computeFrenetFrames
 const centers=[], normals=[], binormals=[];
 const frameSign=frames.normals[0].y<0?-1:1;
 for(let i=0;i<=segs;i++){
- const u=i/segs,p=curve.getPointAt(u),t=curve.getTangentAt(u).normalize();
- let n=frames.normals[i].clone().multiplyScalar(frameSign),b=frames.binormals[i].clone().multiplyScalar(frameSign);
- // Apply the inward-facing loop frame only while the centreline is actually
- // on the circular loop. A simple Z-window also captured the approach/exit
- // straights and twisted the road sideways before/after the loop.
- for(const loop of loopSpecs){
-  // Estimate angular progress, then compensate for the loop's longitudinal
-  // drift so the inward normal follows the helical centreline rather than
-  // the entrance circle.
-  let angle=Math.atan2(-(p.z-loop.z),loop.y-p.y);
-  if(angle<0)angle+=Math.PI*2;
-  const adjustedCenterZ=loop.z-18*(angle/(Math.PI*2));
-  const radial=new THREE.Vector3(loop.x-p.x,loop.y-p.y,adjustedCenterZ-p.z);
-  const radiusError=Math.abs(radial.length()-loop.r);
-  if(radiusError<5 && p.y>-2 && p.y<58){
-   radial.addScaledVector(t,-radial.dot(t)).normalize();
-   const w=1-THREE.MathUtils.smoothstep(radiusError,1.5,5);
-   n.lerp(radial,w).normalize();
-   b.crossVectors(t,n).normalize();
-   n.crossVectors(b,t).normalize();
-   break;
-  }
- }
- centers.push(p);normals.push(n);binormals.push(b);
+ const n=frames.normals[i].clone().multiplyScalar(frameSign);
+ const b=frames.binormals[i].clone().multiplyScalar(frameSign);
+ centers.push(curve.getPointAt(i/segs));
+ normals.push(n);
+ binormals.push(b);
 }
 function makeRibbon(){
  const positions=[],uvs=[],indices=[]; const half=5.8;
@@ -155,7 +136,27 @@ function makeRibbon(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const road=new THREE.Mesh(makeRibbon(),materials.road);road.receiveShadow=true;road.castShadow=true;scene.add(road);
-function tubeAlong(offset,width,material,segments=1100){const pts=[];for(let i=0;i<=segments;i++){const ix=Math.round(i/segments*segs);pts.push(centers[ix].clone().addScaledVector(binormals[ix],offset).addScaledVector(normals[ix],.38));}const c=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(c,segments,width,8,false),material);m.castShadow=true;scene.add(m);return m;}
+function tubeAlong(offset,width,material){
+ const radial=8,positions=[],indices=[];
+ // Build rails directly from the road's sampled frames. A second spline here
+ // used to cut across loop entrances/exits instead of following the roadway.
+ for(let i=0;i<=segs;i++){
+  const c=centers[i].clone().addScaledVector(binormals[i],offset).addScaledVector(normals[i],.38);
+  for(let j=0;j<radial;j++){
+   const a=j/radial*Math.PI*2;
+   const p=c.clone().addScaledVector(binormals[i],Math.cos(a)*width).addScaledVector(normals[i],Math.sin(a)*width);
+   positions.push(p.x,p.y,p.z);
+  }
+ }
+ for(let i=0;i<segs;i++)for(let j=0;j<radial;j++){
+  const a=i*radial+j,b=i*radial+(j+1)%radial,c=(i+1)*radial+j,d=(i+1)*radial+(j+1)%radial;
+  indices.push(a,b,c,b,d,c);
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ g.setIndex(indices);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,material);m.castShadow=true;scene.add(m);return m;
+}
 tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
 function at(u){const v=clamp(u,0,1),x=v*segs,i=Math.min(segs-1,Math.floor(x)),a=x-i,t=curve.getTangentAt(v).normalize(),p=curve.getPointAt(v),n=normals[i].clone().lerp(normals[i+1],a);n.addScaledVector(t,-n.dot(t)).normalize();const b=new THREE.Vector3().crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();return {p,n,b,t};}
 function placeOnTrack(u,lateral=0,normalOffset=0){const f=at(u);return f.p.addScaledVector(f.b,lateral).addScaledVector(f.n,normalOffset);}
