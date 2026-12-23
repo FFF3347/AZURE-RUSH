@@ -121,7 +121,7 @@ for(let i=0;i<=segs;i++){
  // Keep each loop's road frame radial and stable through its full revolution.
  for(const loop of loopSpecs){
   if(Math.abs(p.z-loop.z)<26&&p.y>-2&&p.y<58){
-   const radial=new THREE.Vector3(p.x-loop.x,p.y-loop.y,p.z-loop.z);
+   const radial=new THREE.Vector3(loop.x-p.x,loop.y-p.y,loop.z-p.z);
    if(radial.lengthSq()>.001){n.copy(radial.normalize());b.crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();}
    break;
   }
@@ -137,7 +137,7 @@ function makeRibbon(){
 const road=new THREE.Mesh(makeRibbon(),materials.road);road.receiveShadow=true;road.castShadow=true;scene.add(road);
 function tubeAlong(offset,width,material,segments=1100){const pts=[];for(let i=0;i<=segments;i++){const ix=Math.round(i/segments*segs);pts.push(centers[ix].clone().addScaledVector(binormals[ix],offset).addScaledVector(normals[ix],.38));}const c=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(c,segments,width,8,false),material);m.castShadow=true;scene.add(m);return m;}
 tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
-function at(u){const i=clamp(Math.round(u*segs),0,segs);return {p:centers[i].clone(),n:normals[i].clone(),b:binormals[i].clone(),t:curve.getTangentAt(clamp(u,0,1)).normalize()};}
+function at(u){const v=clamp(u,0,1),x=v*segs,i=Math.min(segs-1,Math.floor(x)),a=x-i,t=curve.getTangentAt(v).normalize(),p=curve.getPointAt(v),n=normals[i].clone().lerp(normals[i+1],a);n.addScaledVector(t,-n.dot(t)).normalize();const b=new THREE.Vector3().crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();return {p,n,b,t};}
 function placeOnTrack(u,lateral=0,normalOffset=0){const f=at(u);return f.p.addScaledVector(f.b,lateral).addScaledVector(f.n,normalOffset);}
 
 const islandMat=materials.rock;
@@ -582,7 +582,7 @@ function resolvePipCollision(dt){
 const contactShadowTexture=(()=>{const size=96,data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=Math.hypot((x-size/2)/(size/2),(y-size/2)/(size/2));const a=Math.max(0,1-d*d);const k=(y*size+x)*4;data[k]=8;data[k+1]=20;data[k+2]=28;data[k+3]=Math.round(150*a*a);}const tex=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);tex.needsUpdate=true;return tex;})();
 function makeContactShadow(){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(4.6,2.8),new THREE.MeshBasicMaterial({map:contactShadowTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));mesh.renderOrder=2;scene.add(mesh);return mesh;}
 const contactShadows=[makeContactShadow(),makeContactShadow()];
-function poseRacer(st,player,cam,dt,time,playerIndex=0){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const shadow=contactShadows[playerIndex];shadow.position.copy(f.p).addScaledVector(f.b,st.lateral).addScaledVector(f.n,.075);shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);shadow.material.opacity=clamp(1-st.jump/8,.16,.9);shadow.scale.setScalar(1+st.jump*.1);shadow.visible=st.jump<9;const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);const spin=st.tumble>0?(1-Math.pow(st.tumble/.78,2))*Math.PI*2:0;player.rotateY(spin);if(st.jump>.25)player.rotateZ(st.trickSpin);const target=f.p.clone().addScaledVector(f.n,4.5).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);if(st.shake>0)cam.position.add(new THREE.Vector3((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake,0));cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
+function poseRacer(st,player,cam,dt,time,playerIndex=0){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const shadow=contactShadows[playerIndex];shadow.position.copy(f.p).addScaledVector(f.b,st.lateral).addScaledVector(f.n,.075);shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);shadow.material.opacity=clamp(1-st.jump/8,.16,.9);shadow.scale.setScalar(1+st.jump*.1);shadow.visible=st.jump<9;const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);const spin=st.tumble>0?(1-Math.pow(st.tumble/.78,2))*Math.PI*2:0;player.rotateY(spin);if(st.jump>.25)player.rotateZ(st.trickSpin);const target=f.p.clone().addScaledVector(f.n,4.5).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);// No per-frame random camera displacement: it caused visible micro-jitter.cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
 function update(dt,time){
  updateFireworks(dt);
  pollGamepads();
