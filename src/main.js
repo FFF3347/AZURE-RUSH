@@ -143,8 +143,15 @@ const loopFrameSamples=loopSpecs.map(loop=>Array.from({length:193},(_,i)=>{
 }));
 for(let i=0;i<=segs;i++){
  const u=i/segs,p=curve.getPointAt(u),t=curve.getTangentAt(u).normalize();
- let n=frames.normals[i].clone().multiplyScalar(frameSign);
- let b=frames.binormals[i].clone().multiplyScalar(frameSign);
+ // Keep the roadway upright outside the vertical loopings. The raw
+ // Frenet frame can retain accumulated roll after a full 360° loop, which
+ // made every following section look permanently banked on the camera.
+ const worldUp=new THREE.Vector3(0,1,0);
+ let n=worldUp.clone().addScaledVector(t,-worldUp.dot(t));
+ if(n.lengthSq()<.04)n=frames.normals[i].clone().multiplyScalar(frameSign);
+ else n.normalize();
+ let b=new THREE.Vector3().crossVectors(t,n).normalize();
+ n.crossVectors(b,t).normalize();
  // Find the closest authored point on each helical loop. Using the nearest
  // sample preserves the 0..2π phase at the exit; deriving the phase from
  // atan2(z,y) wrapped the final sample back to the entrance angle.
