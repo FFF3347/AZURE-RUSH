@@ -19,6 +19,8 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 - **Garage à 4 véhicules** : Pip, TOY RACER, NEON GT et FROST BUGGY.
 - **Solo** et **deux joueurs sur PC**, avec écran partagé et caméras indépendantes.
 - Commandes clavier, manettes via Gamepad API et commandes tactiles sur les appareils compatibles.
+- Pipeline de rendu adaptatif : éclairage d'environnement HDRI (Poly Haven) avec repli studio procédural, matériaux PBR, cartes normales et de rugosité procédurales, réflexions IBL via PMREM, ombres PCF et ombres de contact.
+- Post-traitement : ACES Filmic, bloom subtil, flou directionnel piloté par le déplacement caméra et anticrénelage SMAA. Le mode Éco désactive les effets coûteux ; les profils supérieurs les activent progressivement.
 - Profils graphiques Auto, Éco, Équilibré et Élevé, adaptés au type d'appareil.
 - Musique de fond et effets sonores générés en WebAudio.
 
@@ -64,7 +66,7 @@ npm run preview
 
 ## Stack technique
 
-- Three.js 0.188.0
+- Three.js 0.188.0 (RGBELoader, PMREM, EffectComposer, UnrealBloomPass, SMAA)
 - Vite 8.4.5
 - JavaScript ES modules
 - JSZip pour extraire les archives PBR
@@ -91,6 +93,12 @@ Chaque push sur main déclenche le workflow GitHub Actions :
 4. publication de l'artefact sur GitHub Pages.
 
 [Voir les exécutions du workflow](https://github.com/FFF3347/AZURE-RUSH/actions).
+
+## Pipeline graphique — limites techniques
+
+Le rendu utilise une HDRI convertie en environnement PMREM pour l'éclairage indirect et les reflets des matériaux PBR. Si le téléchargement HDRI échoue ou est bloqué, un environnement studio généré localement prend le relais. Les cartes normales et de rugosité sont procédurales et partagées pour limiter les appels de rendu.
+
+Le flou de vitesse est une approximation basée sur le mouvement de la caméra, et non un buffer de vélocité par pixel. Les ombres de contact des pilotes sont des blobs doux complétés par les ombres directionnelles PCF. SMAA fournit un anticrénelage spatial ; le TAA accumulatif n'est pas activé, car l'historique temporel peut produire du ghosting sur une caméra de course rapide. Les reflets IBL sont physiquement basés sur l'environnement, mais ne sont pas des réflexions ray-tracées ni du screen-space reflection. En écran partagé, le post-traitement est volontairement contourné pour préserver les performances.
 
 ## État du projet
 
