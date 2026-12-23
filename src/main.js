@@ -204,36 +204,32 @@ function tubeAlong(offset,width,material){
 }
 tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
 
-// OutRun-style elevated forks: each junction offers a visible upper bypass
-// that climbs away from the main road, crosses above it, then rejoins.
-const elevatedForks=[-1120,-3280,-5480];
-function buildElevatedFork(startZ,index){
- const points=[];
- const span=270,steps=96;
- for(let i=0;i<=steps;i++){
-  const q=i/steps,z=startZ-span*q;
-  const arch=Math.sin(Math.PI*q);
-  const side=(index%2===0?1:-1);
-  const x=routeX(z)+side*14*arch;
-  const y=routeY(z)+19*Math.pow(arch,.82);
-  points.push(new THREE.Vector3(x,y,z));
+// Ground-level OutRun-style left/right forks. The elevated decorative
+// bridges are removed: these lanes stay on the road plane and can be driven.
+const forkZones=[-1120,-3280,-5480];
+function findTrackUAtZ(targetZ){
+ let bestU=0,best=Infinity;
+ for(let i=0;i<=segs;i++){
+  const u=i/segs,d=Math.abs(curve.getPointAt(u).z-targetZ);
+  if(d<best){best=d;bestU=u;}
  }
- const path=new THREE.CatmullRomCurve3(points,false,'centripetal',.5);
- const count=180,half=4.65,positions=[],uvs=[],indices=[];
- const sampled=path.getSpacedPoints(count);
- for(let i=0;i<=count;i++){
-  const p=sampled[i],t=path.getTangentAt(i/count).normalize();
-  const up=new THREE.Vector3(0,1,0);
-  let n=up.clone().addScaledVector(t,-up.dot(t));
-  if(n.lengthSq()<.05)n.set(0,0,1);else n.normalize();
-  const b=new THREE.Vector3().crossVectors(t,n).normalize();
-  n.crossVectors(b,t).normalize();
+ return bestU;
+}
+function buildGroundFork(centerU,side){
+ const span=.0145,steps=112,half=5.45,positions=[],uvs=[],indices=[],edgePoints=[];
+ for(let i=0;i<=steps;i++){
+  const q=i/steps,u=clamp(centerU-span+2*span*q,0,1);
+  const f=at(u);
+  const smooth=Math.sin(Math.PI*q);
+  const offset=side*10.2*smooth;
+  const center=f.p.clone().addScaledVector(f.b,offset).addScaledVector(f.n,.055);
+  edgePoints.push(center.clone().addScaledVector(f.b,side*half).addScaledVector(f.n,.34));
   for(let j=0;j<=4;j++){
-   const v=j/4*2-1,edge=p.clone().addScaledVector(b,v*half).addScaledVector(n,.12);
-   positions.push(edge.x,edge.y,edge.z);uvs.push(j/4,i/12);
+   const v=j/4*2-1,p=center.clone().addScaledVector(f.b,v*half);
+   positions.push(p.x,p.y,p.z);uvs.push(j/4,i/10);
   }
  }
- for(let i=0;i<count;i++)for(let j=0;j<4;j++){
+ for(let i=0;i<steps;i++)for(let j=0;j<4;j++){
   const a=i*5+j,b=a+5;indices.push(a,a+1,b,b,a+1,b+1);
  }
  const geo=new THREE.BufferGeometry();
@@ -241,26 +237,15 @@ function buildElevatedFork(startZ,index){
  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  geo.setIndex(indices);geo.computeVertexNormals();
  const deck=new THREE.Mesh(geo,materials.road);deck.receiveShadow=true;deck.castShadow=true;scene.add(deck);
- const railPoints=path.getSpacedPoints(count);
- for(const side of [-1,1]){
-  const railPath=new THREE.CatmullRomCurve3(railPoints.map((p,i)=>{
-   const t=path.getTangentAt(i/count).normalize();
-   const b=new THREE.Vector3().crossVectors(t,new THREE.Vector3(0,1,0)).normalize();
-   return p.clone().addScaledVector(b,side*4.55).add(new THREE.Vector3(0,.52,0));
-  }),false,'centripetal',.5);
-  const rail=new THREE.Mesh(new THREE.TubeGeometry(railPath,count,.19,7,false),materials.rail);
-  rail.castShadow=true;scene.add(rail);
- }
- // Bright entry/exit chevrons make the split and reunion readable at speed.
- for(const q of [.08,.92]){
-  const p=path.getPointAt(q),t=path.getTangentAt(q).normalize();
-  const gate=new THREE.Mesh(new THREE.TorusGeometry(5.15,.22,8,28),materials.cyan);
-  gate.position.copy(p).add(new THREE.Vector3(0,.9,0));
-  gate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),t);
-  scene.add(gate);
- }
+ const edgePath=new THREE.CatmullRomCurve3(edgePoints,false,'centripetal',.5);
+ const rail=new THREE.Mesh(new THREE.TubeGeometry(edgePath,steps,.16,7,false),materials.rail);
+ rail.castShadow=true;scene.add(rail);
 }
-elevatedForks.forEach(buildElevatedFork);
+for(const z of forkZones){
+ const u=findTrackUAtZ(z);
+ buildGroundFork(u,-1);
+ buildGroundFork(u,1);
+}
 
 function at(u){const v=clamp(u,0,1),x=v*segs,i=Math.min(segs-1,Math.floor(x)),a=x-i,t=curve.getTangentAt(v).normalize(),p=curve.getPointAt(v),n=normals[i].clone().lerp(normals[i+1],a);n.addScaledVector(t,-n.dot(t)).normalize();const b=new THREE.Vector3().crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();return {p,n,b,t};}
 function placeOnTrack(u,lateral=0,normalOffset=0){const f=at(u);return f.p.addScaledVector(f.b,lateral).addScaledVector(f.n,normalOffset);}
@@ -732,7 +717,7 @@ function advanceRacer(st,k,dt){
  if(st.finished)return;st.elapsed+=dt;st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
  const boosting=k.boost&&st.boost>0;boostEffectIntensity=Math.max(boostEffectIntensity,boosting?1:0);const target=st.activePower==='turbo'?70:(boosting?58:42);
  if(boosting){st.boost=Math.max(0,st.boost-20*dt);st.speed=lerp(st.speed,st.activePower==='turbo'?76:62,dt*2.2);}else{st.boost=Math.min(100,st.boost+9*dt);st.speed=lerp(st.speed,target,dt*1.35);}
- st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral=clamp(st.lateral+st.velocity*dt,-4.25,4.25);st.u+=st.speed*dt/trackLength;
+ st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral=clamp(st.lateral+st.velocity*dt,-12.2,12.2);st.u+=st.speed*dt/trackLength;
  const wasAirborne=st.jump>.05;st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
  if(k.jump&&!st.jumpLatch&&st.jump<=.02){st.jumpV=12.8;st.jump=.01;sound('jump');}
  if(st.jump>.25){st.airTime+=dt;if((k.left||k.right)&&st.trickCooldown<=0){st.trickSpin+=(k.left?-1:1)*Math.PI*1.5;st.trickValue+=150;st.trickCooldown=.42;showToast('FIGURE AÉRIENNE +150');sound('trick');}}
@@ -747,8 +732,8 @@ function resolvePipCollision(dt){
  if(longitudinal>2.65||Math.abs(lateral)>1.78||Math.abs(state.jump-state2.jump)>2.1)return;
  const direction=Math.abs(lateral)>.05?Math.sign(lateral):(state.velocity<=state2.velocity?1:-1);
  const midpoint=(state.lateral+state2.lateral)*.5;
- state.lateral=clamp(midpoint-direction*.94,-4.05,4.05);
- state2.lateral=clamp(midpoint+direction*.94,-4.05,4.05);
+ state.lateral=clamp(midpoint-direction*.94,-11.8,11.8);
+ state2.lateral=clamp(midpoint+direction*.94,-11.8,11.8);
  state.velocity-=direction*5.2;state2.velocity+=direction*5.2;
  state.speed=Math.max(16,state.speed*.94);state2.speed=Math.max(16,state2.speed*.94);
  state.shake=state2.shake=.28;state.collisionCooldown=state2.collisionCooldown=.34;
