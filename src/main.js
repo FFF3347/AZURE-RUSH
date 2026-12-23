@@ -328,7 +328,9 @@ for(let i=0;i<160;i++){
  mesh.position.copy(placeOnTrack(u,lateral,1.25));
  // Upright Sonic-style ring: the ring plane spans the road direction and
  // the road normal, while its axis points across the track.
- mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.t,f.n,f.b));
+ // TorusGeometry lies in local XY: orient its normal along the track tangent,
+ // so the ring faces the approaching racer instead of lying alongside the road.
+ mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t));
  mesh.castShadow=false;scene.add(mesh);rings.push({mesh,u,lateral,active:true,phase:i*.4});
 }
 const obstacles=[];
