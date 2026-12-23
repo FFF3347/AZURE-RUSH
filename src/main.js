@@ -100,22 +100,23 @@ const routeY=z=>{const f=Math.abs(z)/Math.abs(COURSE_END);return 4+Math.sin(f*17
 const trackPoints=[];
 for(let z=0;z>=-145;z-=8)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const loopSpecs=[-169,-2200,-4400,-6600].map((z,i)=>({x:routeX(z),z,y:27+(i%2)*1.5,r:23}));
+// Keep the loop exit clearly separated from its entrance by more than four road widths.
+const LOOP_EXIT_OFFSET=56, LOOP_EXIT_CLEARANCE=30;
 function appendLoop(loop){
- // Open helical loop: the exit is displaced 18 world units down-track from
- // the entrance. The racer therefore never has to pass through the same
- // physical departure point when completing the loop.
- const exitOffset=18;
+ // Open helical loop: the exit is displaced 56 world units down-track from
+ // the entrance, leaving a clear gap between the two road ends.
+ const exitOffset=LOOP_EXIT_OFFSET;
  for(let i=0;i<=192;i++){
   const a=i/192*Math.PI*2,progress=a/(Math.PI*2);
   trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-exitOffset*progress));
  }
 }
 appendLoop(loopSpecs[0]);
-let previousZ=loopSpecs[0].z-30;
+let previousZ=loopSpecs[0].z-LOOP_EXIT_OFFSET-LOOP_EXIT_CLEARANCE;
 for(let li=1;li<loopSpecs.length;li++){
  const next=loopSpecs[li];
  for(let z=previousZ;z>=next.z;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
- appendLoop(next);previousZ=next.z-30;
+ appendLoop(next);previousZ=next.z-LOOP_EXIT_OFFSET-LOOP_EXIT_CLEARANCE;
 }
 for(let z=previousZ;z>=COURSE_END;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const curve=new THREE.CatmullRomCurve3(trackPoints,false,'centripetal',.5);
@@ -126,7 +127,7 @@ const loopFrameSamples=loopSpecs.map(loop=>Array.from({length:193},(_,i)=>{
  const progress=i/192,a=progress*Math.PI*2;
  return {
   progress,
-  point:new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-18*progress),
+  point:new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)-LOOP_EXIT_OFFSET*progress),
   inward:new THREE.Vector3(0,Math.cos(a),Math.sin(a))
  };
 }));
