@@ -322,7 +322,15 @@ const camera2=new THREE.PerspectiveCamera(62,Math.max(.5,innerWidth/2)/innerHeig
 const rings=[];
 const ringGeo=new THREE.TorusGeometry(.48,.105,10,24);
 const ringMat=new THREE.MeshStandardMaterial({color:0xffd05a,metalness:.8,roughness:.22,emissive:0x7d4300,emissiveIntensity:.3});
-for(let i=0;i<160;i++){const u=.012+i*.00605,lateral=Math.sin(i*1.37)*2.2;const mesh=new THREE.Mesh(ringGeo,ringMat);const f=at(u);mesh.position.copy(placeOnTrack(u,lateral,1.25));mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);mesh.castShadow=false;scene.add(mesh);rings.push({mesh,u,lateral,active:true,phase:i*.4});}
+for(let i=0;i<160;i++){
+ const u=.012+i*.00605,lateral=Math.sin(i*1.37)*2.2;
+ const mesh=new THREE.Mesh(ringGeo,ringMat),f=at(u);
+ mesh.position.copy(placeOnTrack(u,lateral,1.25));
+ // Upright Sonic-style ring: the ring plane spans the road direction and
+ // the road normal, while its axis points across the track.
+ mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.t,f.n,f.b));
+ mesh.castShadow=false;scene.add(mesh);rings.push({mesh,u,lateral,active:true,phase:i*.4});
+}
 const obstacles=[];
 // Low-profile rock clusters replace the old red block obstacles. Shared geometry
 // and materials keep the extra silhouettes inexpensive to render.
@@ -669,7 +677,11 @@ function update(dt,time){
  const f=poseRacer(state,vehicleFor(0),camera,dt,time,0);
  if(gameMode==='solo'&&state.mode==='playing'&&ghostPlayback.length){const sample=ghostPlayback[Math.min(ghostPlayback.length-1,Math.floor(state.elapsed/GHOST_SAMPLE_STEP))];if(sample){const gf=at(sample[0]);ghostActor.position.copy(gf.p).addScaledVector(gf.b,sample[1]).addScaledVector(gf.n,.16+sample[2]);ghostActor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gf.b,gf.n,gf.t.clone().negate()));ghostActor.visible=true;}}else ghostActor.visible=false;
  if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time,1);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
- for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.05);}
+ for(const r of rings)if(r.active){
+ // Spin around the upright diameter, like classic Sonic collectibles.
+ r.mesh.rotateY(dt*3.8);
+ r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.035);
+}
  sky.position.copy(camera.position);
  ui.rings.textContent=String(state.rings).padStart(3,'0');ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');ui.boost.style.width=state.boost+'%';
  ui.p1Speed.textContent=Math.round(state.speed*3.6)+' KM/H';ui.p2Speed.textContent=Math.round(state2.speed*3.6)+' KM/H';ui.p1Rings.textContent=state.rings+' RINGS';ui.p2Rings.textContent=state2.rings+' RINGS';
