@@ -1,6 +1,13 @@
 import './style.css';
 import * as THREE from 'three';
 import JSZip from 'jszip';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), duoStart:$('duo-start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note'), settings:$('settings-panel'), settingsDevice:$('settings-device'), settingsDescription:$('settings-description'), duoHud:$('duo-hud'), splitDivider:$('split-divider'), p1Speed:$('p1-speed'),p2Speed:$('p2-speed'),p1Rings:$('p1-rings'),p2Rings:$('p2-rings') };
@@ -16,10 +23,38 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.13;
+renderer.toneMappingExposure = 1.08;
+renderer.useLegacyLights = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.info.autoReset = false;
 $('viewport').appendChild(renderer.domElement);
+
+// Cinematic post stack. A spatial SMAA resolve is deliberately used instead of
+// accumulating TAA: this game has a fast-moving camera, where temporal history
+// can leave visible trails on mobile GPUs.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.42,.86);
+composer.addPass(bloomPass);
+const velocityBlurPass = new ShaderPass({
+ uniforms:{tDiffuse:{value:null},velocity:{value:new THREE.Vector2(0,0)},strength:{value:.55}},
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 velocity;uniform float strength;varying vec2 vUv;void main(){vec2 v=velocity*strength;vec4 c=texture2D(tDiffuse,vUv)*.28;c+=texture2D(tDiffuse,vUv-v*.5)*.24;c+=texture2D(tDiffuse,vUv+v*.5)*.24;c+=texture2D(tDiffuse,vUv-v)*.12;c+=texture2D(tDiffuse,vUv+v)*.12;gl_FragColor=c;}`
+});
+composer.addPass(velocityBlurPass);
+const smaaPass = new SMAAPass(innerWidth*renderer.getPixelRatio(),innerHeight*renderer.getPixelRatio());
+composer.addPass(smaaPass);
+let postEnabled=true,previousCameraPosition=camera.position.clone(),previousCameraTime=performance.now();
+const pmremGenerator=new THREE.PMREMGenerator(renderer);pmremGenerator.compileEquirectangularShader();
+const fallbackEnv=pmremGenerator.fromScene(new RoomEnvironment(),.04);
+scene.environment=fallbackEnv.texture;
+scene.environmentIntensity=1.0;
+new RGBELoader().setDataType(THREE.HalfFloatType).load(
+ 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr',
+ hdr=>{hdr.mapping=THREE.EquirectangularReflectionMapping;const env=pmremGenerator.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();fallbackEnv.texture.dispose();fallbackEnv.dispose();},
+ undefined,()=>{console.warn('HDRI indisponible : environnement studio procédural conservé.')}
+);
 scene.add(new THREE.HemisphereLight(0xc9f7ff,0x35636a,2.1));
 const sun = new THREE.DirectionalLight(0xfff1d0,3.2);
 sun.position.set(-80,130,50); sun.castShadow=true;
@@ -43,10 +78,10 @@ sunBall.position.set(-145,105,-260); scene.add(sunBall);
 
 const mat = (color,roughness=.7,metalness=0,extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
 const materials = {
-  road:mat(0x263e48,.66,.28), edge:mat(0x9bd5ca,.48,.35), rail:mat(0xffb35e,.34,.72),
-  rock:mat(0x547f78,.95), rockDark:mat(0x315e61,1), foliage:mat(0x32a98d,.88), leaf:mat(0x78d5a5,.82),
-  coral:mat(0xff765f,.36,.15), white:mat(0xf1f0df,.32,.16), dark:mat(0x102e3e,.25,.25),
-  gold:mat(0xffc64f,.25,.7), cyan:mat(0x61ffe7,.2,.3,{emissive:0x0b9e91,emissiveIntensity:1.4}),
+  road:mat(0x263e48,.72,.12), edge:mat(0x9bd5ca,.52,.22), rail:mat(0xffb35e,.3,.68),
+  rock:mat(0x547f78,.94,.02), rockDark:mat(0x315e61,.98,.02), foliage:mat(0x32a98d,.88,0), leaf:mat(0x78d5a5,.84,0),
+  coral:mat(0xff765f,.38,.12), white:mat(0xf1f0df,.3,.12), dark:mat(0x102e3e,.28,.2),
+  gold:mat(0xffc64f,.24,.68), cyan:mat(0x61ffe7,.22,.28,{emissive:0x0b9e91,emissiveIntensity:1.4}),
   water:null
 };
 
@@ -454,16 +489,18 @@ if(analog&&knob){
 const deviceInfo=(()=>{const ua=navigator.userAgent||'';const touch=('ontouchstart'in window)||navigator.maxTouchPoints>1;const tablet=/iPad|Tablet|PlayBook|Silk/i.test(ua)||(touch&&Math.min(innerWidth,innerHeight)>=700);const phone=touch&&!tablet;const kind=phone?'téléphone':tablet?'tablette':'PC';const cores=navigator.hardwareConcurrency||4;const memory=navigator.deviceMemory||4;const pc=!phone&&!tablet;ui.duoStart.classList.toggle('hidden',!pc);return {kind,phone,tablet,pc,cores,memory};})();
 let qualityMode='auto',activeProfile='balanced',activePixelRatio=1.5;
 const qualityProfiles={
- eco:{phone:1.0,tablet:1.05,pc:1.15,shadows:false,shadowSize:512,particles:260,fog:.00205,clouds:false,description:'Priorité à la fluidité : résolution réduite, ombres désactivées et effets allégés.'},
- balanced:{phone:1.15,tablet:1.3,pc:1.5,shadows:true,shadowSize:1024,particles:560,fog:.0017,clouds:true,description:'Bon équilibre entre détails, éclairage et fluidité.'},
- high:{phone:1.25,tablet:1.55,pc:1.85,shadows:true,shadowSize:1536,particles:850,fog:.00155,clouds:true,description:'Qualité visuelle maximale : résolution et ombres renforcées, effets complets.'}
+ eco:{phone:.9,tablet:1.0,pc:1.1,shadows:false,shadowSize:512,particles:260,fog:.00205,clouds:false,bloom:0,blur:0,description:'Priorité à la fluidité : résolution réduite, ombres et post-traitement désactivés.'},
+ balanced:{phone:1.0,tablet:1.2,pc:1.4,shadows:true,shadowSize:1024,particles:560,fog:.0017,clouds:true,bloom:.22,blur:.34,description:'PBR, ombres douces, bloom subtil et anticrénelage SMAA.'},
+ high:{phone:1.1,tablet:1.4,pc:1.75,shadows:true,shadowSize:1536,particles:850,fog:.00155,clouds:true,bloom:.36,blur:.52,description:'HDRI, PBR complet, bloom cinématique, flou de vitesse et SMAA.'}
 };
 function autoProfile(){if(deviceInfo.phone)return deviceInfo.cores>=8&&deviceInfo.memory>=6?'balanced':'eco';if(deviceInfo.tablet)return deviceInfo.cores>=8?'high':'balanced';return deviceInfo.cores>=8&&deviceInfo.memory>=8?'high':'balanced';}
 function applyQuality(mode,save=true){
  qualityMode=mode;activeProfile=mode==='auto'?autoProfile():mode;
  const p=qualityProfiles[activeProfile];activePixelRatio=p[deviceInfo.phone?'phone':deviceInfo.tablet?'tablet':'pc'];
  renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);
- renderer.shadowMap.enabled=p.shadows;sun.castShadow=p.shadows;sun.shadow.mapSize.set(p.shadowSize,p.shadowSize);sun.shadow.needsUpdate=true;
+ renderer.shadowMap.enabled=p.shadows;sun.castShadow=p.shadows;sun.shadow.mapSize.set(p.shadowSize,p.shadowSize);sun.shadow.radius=activeProfile==='high'?5:activeProfile==='balanced'?3:1;sun.shadow.needsUpdate=true;
+ bloomPass.strength=p.bloom;velocityBlurPass.uniforms.strength.value=p.blur;postEnabled=activeProfile!=='eco';
+ composer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));composer.setSize(innerWidth,innerHeight);
  particleGeo.setDrawRange(0,p.particles);waterMat.uniforms.time.needsUpdate=true;clouds.visible=p.clouds;scene.fog.density=p.fog;
  document.querySelectorAll('[data-quality]').forEach(btn=>btn.classList.toggle('active',btn.dataset.quality===mode));
  ui.settingsDevice.textContent='APPAREIL DÉTECTÉ : '+deviceInfo.kind.toUpperCase()+' · '+deviceInfo.cores+' CŒURS';
@@ -504,7 +541,10 @@ function resolvePipCollision(dt){
  state.shake=state2.shake=.28;state.collisionCooldown=state2.collisionCooldown=.34;
  sound('hit');
 }
-function poseRacer(st,player,cam,dt,time){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);const spin=st.tumble>0?(1-Math.pow(st.tumble/.78,2))*Math.PI*2:0;player.rotateY(spin);if(st.jump>.25)player.rotateZ(st.trickSpin);player.rotateZ(Math.sin(time*15)*.025*(st.speed/35));const target=f.p.clone().addScaledVector(f.n,3).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);if(st.shake>0)cam.position.add(new THREE.Vector3((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake,0));cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
+const contactShadowTexture=(()=>{const size=96,data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=Math.hypot((x-size/2)/(size/2),(y-size/2)/(size/2));const a=Math.max(0,1-d*d);const k=(y*size+x)*4;data[k]=8;data[k+1]=20;data[k+2]=28;data[k+3]=Math.round(150*a*a);}const tex=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);tex.needsUpdate=true;return tex;})();
+function makeContactShadow(){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(4.6,2.8),new THREE.MeshBasicMaterial({map:contactShadowTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));mesh.renderOrder=2;scene.add(mesh);return mesh;}
+const contactShadows=[makeContactShadow(),makeContactShadow()];
+function poseRacer(st,player,cam,dt,time,playerIndex=0){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const shadow=contactShadows[playerIndex];shadow.position.copy(f.p).addScaledVector(f.b,st.lateral).addScaledVector(f.n,.075);shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);shadow.material.opacity=clamp(1-st.jump/8,.16,.9);shadow.scale.setScalar(1+st.jump*.1);shadow.visible=st.jump<9;const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);const spin=st.tumble>0?(1-Math.pow(st.tumble/.78,2))*Math.PI*2:0;player.rotateY(spin);if(st.jump>.25)player.rotateZ(st.trickSpin);player.rotateZ(Math.sin(time*15)*.025*(st.speed/35));const target=f.p.clone().addScaledVector(f.n,3).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);if(st.shake>0)cam.position.add(new THREE.Vector3((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake,0));cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
 function update(dt,time){
  updateFireworks(dt);
  pollGamepads();
@@ -521,9 +561,9 @@ function update(dt,time){
   if(gameMode==='duo'&&state2.finished&&state.finished){} 
   engineUpdate(Math.max(state.speed,state2.speed));
  }
- const f=poseRacer(state,vehicleFor(0),camera,dt,time);
+ const f=poseRacer(state,vehicleFor(0),camera,dt,time,0);
  if(gameMode==='solo'&&state.mode==='playing'&&ghostPlayback.length){const sample=ghostPlayback[Math.min(ghostPlayback.length-1,Math.floor(state.elapsed/GHOST_SAMPLE_STEP))];if(sample){const gf=at(sample[0]);ghostActor.position.copy(gf.p).addScaledVector(gf.b,sample[1]).addScaledVector(gf.n,.16+sample[2]);ghostActor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gf.b,gf.n,gf.t.clone().negate()));ghostActor.visible=true;}}else ghostActor.visible=false;
- if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
+ if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time,1);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
  for(const r of rings)if(r.active){r.mesh.rotation.z+=dt*1.9;r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.05);}
  sky.position.copy(camera.position);
  ui.rings.textContent=String(state.rings).padStart(3,'0');ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');ui.boost.style.width=state.boost+'%';
@@ -531,7 +571,25 @@ function update(dt,time){
  ui.status.textContent=gameMode==='duo'?'P1 '+Math.round(state.speed*3.6)+' · P2 '+Math.round(state2.speed*3.6):(state.activePower?state.activePower.toUpperCase()+' · '+Math.ceil(state.powerTimer)+'S':'AZURE RUSH · FULL THROTTLE');
  const a=particleGeo.attributes.position;for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-Math.max(state.speed,state2.speed)*dt*1.7);}a.needsUpdate=true;
 }
-function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30)renderer.setPixelRatio(Math.max(.85,renderer.getPixelRatio()*.9));fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);syncVehicleVisibility(true,false);renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);syncVehicleVisibility(false,true);renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,innerWidth-w,h);renderer.render(scene,camera2);syncVehicleVisibility(true,true);renderer.setScissorTest(false);}else{syncVehicleVisibility(true,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setViewport(0,0,innerWidth,innerHeight);renderer.render(scene,camera);}}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30){const next=Math.max(.78,renderer.getPixelRatio()*.92);renderer.setPixelRatio(next);composer.setPixelRatio(next);composer.setSize(innerWidth,innerHeight);}fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);syncVehicleVisibility(true,false);renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);syncVehicleVisibility(false,true);renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,w,h);renderer.render(scene,camera2);syncVehicleVisibility(true,true);renderer.setScissorTest(false);}else{syncVehicleVisibility(true,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();const elapsed=Math.max(.001,(now-previousCameraTime)/1000),dx=camera.position.x-previousCameraPosition.x,dy=camera.position.y-previousCameraPosition.y,dz=camera.position.z-previousCameraPosition.z;velocityBlurPass.uniforms.velocity.value.set(clamp(dx*.0025,-.012,.012),clamp((-dz*.00011+dy*.0012),-.014,.014));previousCameraPosition.copy(camera.position);previousCameraTime=now;renderer.setViewport(0,0,innerWidth,innerHeight);if(postEnabled){composer.render(dt);}else renderer.render(scene,camera);}}
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera2.aspect=Math.max(.5,innerWidth/2)/innerHeight;camera2.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);});
-ui.loading.textContent='CIRCUIT GÉNÉRÉ · PBR CC0 EN CHARGEMENT';
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera2.aspect=Math.max(.5,innerWidth/2)/innerHeight;camera2.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);composer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));composer.setSize(innerWidth,innerHeight);});
+// Procedural tangent-space normal and roughness maps are shared across the
+// existing mesh materials; this adds surface breakup without extra draw calls.
+function makeProceduralPBRMaps(seed=1,size=128){
+ const normal=new Uint8Array(size*size*4),rough=new Uint8Array(size*size*4);
+ const height=(x,y)=>Math.sin((x+seed*17)*.19)*.42+Math.cos((y-seed*11)*.23)*.34+Math.sin((x+y)*.11+seed)*.24;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const dx=(height(x+1,y)-height(x-1,y))*.72,dy=(height(x,y+1)-height(x,y-1))*.72;
+  const nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz),i=(y*size+x)*4;
+  normal[i]=Math.round((nx/len*.5+.5)*255);normal[i+1]=Math.round((ny/len*.5+.5)*255);normal[i+2]=Math.round((nz/len*.5+.5)*255);normal[i+3]=255;
+  const grain=(Math.sin(x*12.9898+y*78.233+seed*31.7)*43758.5453)%1;
+  const rv=clamp(.72+grain*.12+height(x,y)*.07,.42,.98)*255;rough[i]=rough[i+1]=rough[i+2]=rv;rough[i+3]=255;
+ }
+ const make=(data)=>{const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;};
+ return {normal:make(normal),roughness:make(rough)};
+}
+const pbrMaps=makeProceduralPBRMaps(7);
+scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
+renderer.toneMappingExposure=1.08;
+ui.loading.textContent='PBR · HDRI · CINEMATIC POST · READY';
