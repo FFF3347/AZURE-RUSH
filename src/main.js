@@ -130,7 +130,7 @@ for(let i=0;i<=segs;i++){
   if(radiusError<5 && p.y>-2 && p.y<58){
    radial.addScaledVector(t,-radial.dot(t)).normalize();
    if(radial.dot(n)<0) radial.negate();
-   const w=1-smoothstep(1.5,5,radiusError);
+   const w=1-THREE.MathUtils.smoothstep(radiusError,1.5,5);
    n.lerp(radial,w).normalize();
    b.crossVectors(t,n).normalize();
    n.crossVectors(b,t).normalize();
