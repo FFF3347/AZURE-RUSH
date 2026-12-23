@@ -101,3 +101,8 @@
  background:transparent;
  color:inherit;
 }
+
+/* In-game pause control */
+.pause-game-btn{pointer-events:auto;border:1px solid #d5ffff70;border-radius:9px;padding:9px 12px;background:#082c3cbb;color:#eaffff;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 4px 16px #00131d55}
+.pause-game-btn:active{transform:scale(.96)}
+@media(max-width:700px){.pause-game-btn{padding:8px 9px;font-size:9px}.topbar{align-items:flex-start}.hud{flex-wrap:wrap;justify-content:flex-end;max-width:76%}}
