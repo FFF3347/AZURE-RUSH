@@ -9,7 +9,8 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 ## Fonctionnalités
 
 - Course 3D temps réel avec Three.js, tracé allongé de 200 % (+200 %, soit environ trois fois la distance initiale), quatre loopings verticaux, virages amples, obstacles, anneaux et boosts.
-- **12 tremplins actifs** : ils déclenchent une impulsion de saut au passage, avec figures aériennes et bonus de réception.
+- **12 tremplins pleine largeur** : rampes de 11,45 unités sur une piste de 11,6 unités, elles déclenchent une impulsion de saut au passage, avec figures aériennes et bonus de réception.
+- **Obstacles rocheux** : 54 amas de pierres irrégulières remplacent les anciens blocs rouges ; leur taille a été augmentée de 55 % pour une meilleure lisibilité en course.
 - **3 pouvoirs temporaires** : bouclier anti-collision, aimant à rings et turbo.
 - **3 modes** : Classique, Time Attack et Ring Hunt (objectif 25 rings), avec meilleur chrono mémorisé par niveau et mode.
 - **Ghost racer** : fantôme de la meilleure course personnelle, enregistré localement par circuit et véhicule puis rejoué lors de la tentative suivante.
