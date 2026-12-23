@@ -197,7 +197,7 @@ const treads=[];
 for(const side of [-1,1]){const tread=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.75,5,12),treadMat);tread.rotation.z=Math.PI/2;tread.scale.set(1.1,.78,.8);tread.position.set(side*1.0,.48,0);tread.castShadow=true;hero.add(tread);treads.push(tread);
  for(let w=0;w<3;w++){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.17,16),wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.05,.45,(w-1)*.43);hero.add(wheel);}}
 hero.scale.setScalar(.92);scene.add(hero);
-const hero2=hero.clone(true);hero2.traverse(o=>{if(o.isMesh){o.castShadow=o.castShadow;}});hero2.scale.setScalar(.92);scene.add(hero2);hero2.visible=false;
+const hero2=hero.clone(true);hero2.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.visible=true;}});hero2.scale.setScalar(.92);hero2.renderOrder=1;scene.add(hero2);hero2.visible=false;
 
 /* Collectible-style miniature racer: glossy toy body, cockpit, stripes and chunky wheels. */
 function buildToyCar(color=0xff263f){
@@ -242,7 +242,7 @@ const GHOST_SAMPLE_STEP=.12;let ghostSamples=[],ghostPlayback=[],ghostSampleCloc
 let selectedVehicle='pip';
 function vehicleFor(player){return selectedVehicle==='pip'?(player===0?hero:hero2):vehicleSets[player][({car:0,neon:1,frost:2})[selectedVehicle]??0];}
 function syncVehicleVisibility(p1=true,p2=false){
- hero.visible=selectedVehicle==='pip'&&p1;hero2.visible=selectedVehicle==='pip'&&p2;
+ hero.visible=selectedVehicle==='pip'&&p1;hero2.visible=selectedVehicle==='pip'&&p2;if(hero2.visible)hero2.traverse(o=>{if(o.isMesh)o.visible=true;});
  for(let i=0;i<3;i++){vehicleSets[0][i].visible=selectedVehicle!=='pip'&&i===({car:0,neon:1,frost:2})[selectedVehicle]&&p1;vehicleSets[1][i].visible=selectedVehicle!=='pip'&&i===({car:0,neon:1,frost:2})[selectedVehicle]&&p2;}
 }
 function setVehicle(kind){
