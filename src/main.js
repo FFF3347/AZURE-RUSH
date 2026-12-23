@@ -319,11 +319,16 @@ document.querySelectorAll('[data-vehicle]').forEach(b=>b.addEventListener('click
 
 const camera2=new THREE.PerspectiveCamera(62,Math.max(.5,innerWidth/2)/innerHeight,.1,1500);camera2.position.set(0,8,18);
 
+function isLoopZone(u){
+ const p=at(u).p;
+ return loopSpecs.some(loop=>Math.abs(p.z-loop.z)<35&&p.x>loop.x-30&&p.x<loop.x+58);
+}
 const rings=[];
 const ringGeo=new THREE.TorusGeometry(.48,.105,10,24);
 const ringMat=new THREE.MeshStandardMaterial({color:0xffd05a,metalness:.8,roughness:.22,emissive:0x7d4300,emissiveIntensity:.3});
 for(let i=0;i<160;i++){
  const u=.012+i*.00605,lateral=Math.sin(i*1.37)*2.2;
+ if(isLoopZone(u))continue;
  const mesh=new THREE.Mesh(ringGeo,ringMat),f=at(u);
  mesh.position.copy(placeOnTrack(u,lateral,1.25));
  // Upright Sonic-style ring: the ring plane spans the road direction and
@@ -344,6 +349,7 @@ const obstacleRockMats=[
 ];
 for(let i=0;i<54;i++){
  const u=.045+i*.017,lane=(i%2?2.8:-2.8),cluster=new THREE.Group();
+  if(isLoopZone(u))continue;
  cluster.position.copy(placeOnTrack(u,lane,.08));
  cluster.rotation.y=Math.sin(i)*.28;
  const count=3+(i%2);
@@ -362,12 +368,13 @@ for(let i=0;i<54;i++){
  obstacles.push({mesh:cluster,u,lane,hit:false,hit1:false,hit2:false});
 }
 const boosts=[];
-for(let i=0;i<24;i++){const u=.035+i*.039;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false,used1:false,used2:false});}
+for(let i=0;i<24;i++){const u=.035+i*.039;if(isLoopZone(u))continue;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false,used1:false,used2:false});}
 // Track-aligned launch ramps: each gives a real upward impulse when crossed.
 const ramps=[];
 const rampMaterial=new THREE.MeshStandardMaterial({color:0x1ce8dc,emissive:0x087d82,emissiveIntensity:1.25,metalness:.35,roughness:.28});
 for(let i=0;i<12;i++){
  const u=.075+i*.075,lane=i%3===0?0:(i%2?2.4:-2.4),f=at(u);
+  if(isLoopZone(u))continue;
  const ramp=new THREE.Mesh(new THREE.BoxGeometry(11.45,.62,10),rampMaterial);
  ramp.position.copy(placeOnTrack(u,lane,.58));
  ramp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
@@ -381,12 +388,42 @@ for(let i=0;i<12;i++){
 // Track power-ups: shield, magnet and turbo.
 const powerups=[];
 const powerColors={shield:0x63eaff,magnet:0xff5fe0,turbo:0xffd34e};
-for(let i=0;i<9;i++){const type=['shield','magnet','turbo'][i%3],u=.13+i*.091,orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.82,1),new THREE.MeshStandardMaterial({color:powerColors[type],emissive:powerColors[type],emissiveIntensity:1.8,metalness:.45,roughness:.2}));const halo=new THREE.Mesh(new THREE.TorusGeometry(1.15,.09,8,24),new THREE.MeshBasicMaterial({color:powerColors[type]}));orb.add(halo);orb.position.copy(placeOnTrack(u,i%2?2.8:-2.8,2.1));scene.add(orb);powerups.push({mesh:orb,u,lane:i%2?2.8:-2.8,type,used:false,used1:false,used2:false,phase:i*.8});}
+for(let i=0;i<9;i++){const type=['shield','magnet','turbo'][i%3],u=.13+i*.091;if(isLoopZone(u))continue;const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.82,1),new THREE.MeshStandardMaterial({color:powerColors[type],emissive:powerColors[type],emissiveIntensity:1.8,metalness:.45,roughness:.2}));const halo=new THREE.Mesh(new THREE.TorusGeometry(1.15,.09,8,24),new THREE.MeshBasicMaterial({color:powerColors[type]}));orb.add(halo);orb.position.copy(placeOnTrack(u,i%2?2.8:-2.8,2.1));scene.add(orb);powerups.push({mesh:orb,u,lane:i%2?2.8:-2.8,type,used:false,used1:false,used2:false,phase:i*.8});}
 // Ambient particles: sunlit sea spray and speed motes.
 const particleCount=850, pArray=new Float32Array(particleCount*3);
 for(let i=0;i<particleCount;i++){pArray[i*3]=(Math.random()-.5)*130;pArray[i*3+1]=Math.random()*42-5;pArray[i*3+2]=-Math.random()*700;}
 const particleGeo=new THREE.BufferGeometry();particleGeo.setAttribute('position',new THREE.BufferAttribute(pArray,3));
 const particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0xe8ffff,size:.34,transparent:true,opacity:.72,depthWrite:false}));scene.add(particles);
+
+// Subtle hyperspace streaks, kept in camera space for stable mobile rendering.
+let boostEffectIntensity=0;
+const boostStreakCount=120,boostStreakLocal=[];
+const boostStreakPositions=new Float32Array(boostStreakCount*2*3);
+for(let i=0;i<boostStreakCount;i++){
+ const x=(Math.random()-.5)*34,y=(Math.random()-.5)*21,z=-12-Math.random()*72,len=2.2+Math.random()*7.5;
+ boostStreakLocal.push({x,y,z,len});
+}
+const boostStreakGeo=new THREE.BufferGeometry();
+boostStreakGeo.setAttribute('position',new THREE.BufferAttribute(boostStreakPositions,3));
+const boostStreakMaterial=new THREE.LineBasicMaterial({color:0x9efff5,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+const boostStreaks=new THREE.LineSegments(boostStreakGeo,boostStreakMaterial);
+boostStreaks.frustumCulled=false;scene.add(boostStreaks);
+function updateBoostStreaks(dt){
+ boostStreakMaterial.opacity=boostEffectIntensity*.72;
+ boostStreaks.visible=boostEffectIntensity>.02;
+ if(!boostStreaks.visible)return;
+ const travel=(42+state.speed*.72)*dt;
+ for(let i=0;i<boostStreakCount;i++){
+  const streak=boostStreakLocal[i];streak.z+=travel;
+  if(streak.z>-7){streak.z=-78-Math.random()*12;streak.x=(Math.random()-.5)*34;streak.y=(Math.random()-.5)*21;}
+  const a=camera.localToWorld(new THREE.Vector3(streak.x,streak.y,streak.z));
+  const b=camera.localToWorld(new THREE.Vector3(streak.x,streak.y,streak.z+streak.len));
+  const k=i*6;
+  boostStreakPositions[k]=a.x;boostStreakPositions[k+1]=a.y;boostStreakPositions[k+2]=a.z;
+  boostStreakPositions[k+3]=b.x;boostStreakPositions[k+4]=b.y;boostStreakPositions[k+5]=b.z;
+ }
+ boostStreakGeo.attributes.position.needsUpdate=true;
+}
 
 // Real CC0 PBR archives from ambientCG. JSZip extracts actual color, normal and roughness maps.
 async function loadPBR(id,target){
@@ -631,7 +668,7 @@ const clock=new THREE.Clock();
 let lastTime=performance.now(), fpsFrames=0,fpsTime=0;
 function advanceRacer(st,k,dt){
  if(st.finished)return;st.elapsed+=dt;st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
- const boosting=k.boost&&st.boost>0,target=st.activePower==='turbo'?70:(boosting?58:42);
+ const boosting=k.boost&&st.boost>0;boostEffectIntensity=Math.max(boostEffectIntensity,boosting?1:0);const target=st.activePower==='turbo'?70:(boosting?58:42);
  if(boosting){st.boost=Math.max(0,st.boost-20*dt);st.speed=lerp(st.speed,st.activePower==='turbo'?76:62,dt*2.2);}else{st.boost=Math.min(100,st.boost+9*dt);st.speed=lerp(st.speed,target,dt*1.35);}
  st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral=clamp(st.lateral+st.velocity*dt,-4.25,4.25);st.u+=st.speed*dt/trackLength;
  const wasAirborne=st.jump>.05;st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
@@ -660,6 +697,7 @@ function makeContactShadow(){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(4
 const contactShadows=[makeContactShadow(),makeContactShadow()];
 function poseRacer(st,player,cam,dt,time,playerIndex=0){const u=clamp(st.u,0,.999),f=at(u),pos=f.p.clone().addScaledVector(f.b,st.lateral).addScaledVector(f.n,.14+st.jump);player.position.copy(pos);const shadow=contactShadows[playerIndex];shadow.position.copy(f.p).addScaledVector(f.b,st.lateral).addScaledVector(f.n,.075);shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);shadow.material.opacity=clamp(1-st.jump/8,.16,.9);shadow.scale.setScalar(1+st.jump*.1);shadow.visible=st.jump<9;const basis=new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate());player.quaternion.setFromRotationMatrix(basis);const spin=st.tumble>0?(1-Math.pow(st.tumble/.78,2))*Math.PI*2:0;player.rotateY(spin);if(st.jump>.25)player.rotateZ(st.trickSpin);const target=f.p.clone().addScaledVector(f.n,4.5).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
 function update(dt,time){
+ boostEffectIntensity=0;
  updateFireworks(dt);
  pollGamepads();
  waterMat.uniforms.time.value=time;
@@ -677,6 +715,7 @@ function update(dt,time){
   engineUpdate(Math.max(state.speed,state2.speed));
  }
  const f=poseRacer(state,vehicleFor(0),camera,dt,time,0);
+ updateBoostStreaks(dt);
  if(gameMode==='solo'&&state.mode==='playing'&&ghostPlayback.length){const sample=ghostPlayback[Math.min(ghostPlayback.length-1,Math.floor(state.elapsed/GHOST_SAMPLE_STEP))];if(sample){const gf=at(sample[0]);ghostActor.position.copy(gf.p).addScaledVector(gf.b,sample[1]).addScaledVector(gf.n,.16+sample[2]);ghostActor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gf.b,gf.n,gf.t.clone().negate()));ghostActor.visible=true;}}else ghostActor.visible=false;
  if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time,1);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
  for(const r of rings)if(r.active){
