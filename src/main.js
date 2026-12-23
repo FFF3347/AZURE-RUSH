@@ -101,7 +101,10 @@ const trackPoints=[];
 for(let z=0;z>=-145;z-=8)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
 const loopSpecs=[-169,-2200,-4400,-6600].map((z,i)=>({x:routeX(z),z,y:27+(i%2)*1.5,r:23}));
 function appendLoop(loop){
- for(let i=0;i<=192;i++){const a=i/192*Math.PI*2;trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)));}
+ // The loop is sampled without a duplicate endpoint: a short tangent exit
+ // avoids a zero-length Catmull-Rom segment that folds the road at the seam.
+ for(let i=0;i<192;i++){const a=i/192*Math.PI*2;trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r*Math.cos(a),loop.z-loop.r*Math.sin(a)));}
+ trackPoints.push(new THREE.Vector3(loop.x,loop.y-loop.r,loop.z-4));
 }
 appendLoop(loopSpecs[0]);
 let previousZ=loopSpecs[0].z-24;
@@ -295,7 +298,7 @@ for(let i=0;i<12;i++){
  const ramp=new THREE.Mesh(new THREE.BoxGeometry(11.45,.62,10),rampMaterial);
  ramp.position.copy(placeOnTrack(u,lane,.58));
  ramp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
- ramp.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.22));
+ ramp.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.22));
  ramp.castShadow=true;ramp.receiveShadow=true;scene.add(ramp);
  const stripe=new THREE.Mesh(new THREE.BoxGeometry(10.9,.08,.28),new THREE.MeshBasicMaterial({color:0xeaffff}));
  stripe.position.set(0,.37,2.7);ramp.add(stripe);
@@ -592,8 +595,7 @@ function update(dt,time){
   for(const r of rings){if(!r.active)continue;const racers=gameMode==='duo'?[state,state2]:[state];let winner=null,best=.007;for(const st of racers){const du=Math.abs(r.u-st.u);if(du<best&&Math.abs(r.lateral-st.lateral)<(st.activePower==='magnet'?5.2:1.9)&&st.jump<4.2){best=du;winner=st;}}if(winner){r.active=false;r.mesh.visible=false;winner.rings++;winner.score+=100;winner.boost=Math.min(100,winner.boost+2.2);sound('ring');}}
   for(const o of obstacles){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'hit1':'hit2';if(gameMode==='solo'?o.hit:o[flag])continue;if(Math.abs(o.u-st.u)<.004&&Math.abs(o.lane-st.lateral)<2.4&&st.jump<1.6){if(gameMode==='solo')o.hit=true;else o[flag]=true;o.mesh.visible=gameMode==='solo'||(o.hit1&&o.hit2)?false:true;if(st.activePower==='shield'){st.activePower=null;st.powerTimer=0;showToast('BOUCLIER · IMPACT ABSORBÉ');sound('power');}else{st.speed=Math.max(13,st.speed*.56);st.shake=.45;st.tumble=.78;st.score=Math.max(0,st.score-100);sound('hit');}}}}
   for(const b of boosts){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?b.used:b[flag])continue;if(Math.abs(b.u-st.u)<.004&&Math.abs(st.lateral)<3.5){if(gameMode==='solo')b.used=true;else b[flag]=true;b.mesh.visible=gameMode==='solo'||(b.used1&&b.used2)?false:true;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);sound('boost');}}}
-  // Keep launch ramps visible until they have cleared the players' forward view.
-  for(const r of ramps){const passed=gameMode==='duo'?Math.min(state.u,state2.u):state.u;r.mesh.visible=passed<=r.u+.012;}
+  // Keep all ramps visible: hiding by a small progress threshold made them vanish while still in view.
   for(const p of powerups){p.mesh.rotation.y+=dt*1.8;for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?p.used:p[flag])continue;if(Math.abs(p.u-st.u)<.0045&&Math.abs(p.lane-st.lateral)<3.8){if(gameMode==='solo')p.used=true;else p[flag]=true;p.mesh.visible=gameMode==='solo'||(p.used1&&p.used2)?false:true;st.activePower=p.type;st.powerTimer=p.type==='turbo'?5.5:8;st.boost=Math.min(100,st.boost+18);showToast(({shield:'BOUCLIER',magnet:'AIMANT À RINGS',turbo:'TURBO'}[p.type])+' · '+Math.ceil(st.powerTimer)+' S');sound('power');}}}
   for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(Math.abs(r.u-st.u)<.0035&&Math.abs(r.lane-st.lateral)<3.6){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,16.2);st.jump=Math.max(st.jump,.04);st.score+=75;sound('jump');}}}
   state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);state.tumble=Math.max(0,state.tumble-dt);state2.tumble=Math.max(0,state2.tumble-dt);
