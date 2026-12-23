@@ -258,8 +258,32 @@ const ringGeo=new THREE.TorusGeometry(.48,.105,10,24);
 const ringMat=new THREE.MeshStandardMaterial({color:0xffd05a,metalness:.8,roughness:.22,emissive:0x7d4300,emissiveIntensity:.3});
 for(let i=0;i<160;i++){const u=.012+i*.00605,lateral=Math.sin(i*1.37)*2.2;const mesh=new THREE.Mesh(ringGeo,ringMat);const f=at(u);mesh.position.copy(placeOnTrack(u,lateral,1.25));mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.n);mesh.castShadow=false;scene.add(mesh);rings.push({mesh,u,lateral,active:true,phase:i*.4});}
 const obstacles=[];
-const obstacleGeo=new THREE.BoxGeometry(1.8,1.9,1.2);
-for(let i=0;i<54;i++){const u=.045+i*.017,lane=(i%2?2.8:-2.8);const box=new THREE.Mesh(obstacleGeo,mat(0xff725e,.5,.18));box.position.copy(placeOnTrack(u,lane,1));box.castShadow=true;box.rotation.y=Math.sin(i)*.12;scene.add(box);obstacles.push({mesh:box,u,lane,hit:false,hit1:false,hit2:false});}
+// Low-profile rock clusters replace the old red block obstacles. Shared geometry
+// and materials keep the extra silhouettes inexpensive to render.
+const obstacleRockGeo=new THREE.IcosahedronGeometry(1,1);
+const obstacleRockMats=[
+ new THREE.MeshStandardMaterial({color:0x777b80,roughness:.94,metalness:.02}),
+ new THREE.MeshStandardMaterial({color:0x62686e,roughness:.97,metalness:.01}),
+ new THREE.MeshStandardMaterial({color:0x92908a,roughness:.92,metalness:.01})
+];
+for(let i=0;i<54;i++){
+ const u=.045+i*.017,lane=(i%2?2.8:-2.8),cluster=new THREE.Group();
+ cluster.position.copy(placeOnTrack(u,lane,.08));
+ cluster.rotation.y=Math.sin(i)*.28;
+ const count=3+(i%2);
+ for(let j=0;j<count;j++){
+  const rock=new THREE.Mesh(obstacleRockGeo,obstacleRockMats[(i+j)%obstacleRockMats.length]);
+  const angle=(j/count)*Math.PI*2+i*.73;
+  const radius=j===0?0:.28+(j%2)*.08;
+  rock.position.set(Math.cos(angle)*radius,.28+(j===0?.08:0),Math.sin(angle)*radius*.72);
+  const sx=.34+((i*7+j*3)%5)*.045,sy=.3+((i*5+j*2)%4)*.055,sz=.32+((i*3+j*4)%5)*.04;
+  rock.scale.set(sx,sy,sz);
+  rock.rotation.set((i+j)*.31,(i*2+j)*.47,(i-j)*.22);
+  rock.castShadow=true;rock.receiveShadow=true;cluster.add(rock);
+ }
+ scene.add(cluster);
+ obstacles.push({mesh:cluster,u,lane,hit:false,hit1:false,hit2:false});
+}
 const boosts=[];
 for(let i=0;i<24;i++){const u=.035+i*.039;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false,used1:false,used2:false});}
 // Track-aligned launch ramps: each gives a real upward impulse when crossed.
