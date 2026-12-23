@@ -281,6 +281,7 @@ for(let i=0;i<54;i++){
   rock.rotation.set((i+j)*.31,(i*2+j)*.47,(i-j)*.22);
   rock.castShadow=true;rock.receiveShadow=true;cluster.add(rock);
  }
+ cluster.scale.setScalar(1.55);
  scene.add(cluster);
  obstacles.push({mesh:cluster,u,lane,hit:false,hit1:false,hit2:false});
 }
@@ -291,12 +292,12 @@ const ramps=[];
 const rampMaterial=new THREE.MeshStandardMaterial({color:0x1ce8dc,emissive:0x087d82,emissiveIntensity:1.25,metalness:.35,roughness:.28});
 for(let i=0;i<12;i++){
  const u=.075+i*.075,lane=i%3===0?0:(i%2?2.4:-2.4),f=at(u);
- const ramp=new THREE.Mesh(new THREE.BoxGeometry(6.2,.62,10),rampMaterial);
+ const ramp=new THREE.Mesh(new THREE.BoxGeometry(11.45,.62,10),rampMaterial);
  ramp.position.copy(placeOnTrack(u,lane,.58));
  ramp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
  ramp.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.22));
  ramp.castShadow=true;ramp.receiveShadow=true;scene.add(ramp);
- const stripe=new THREE.Mesh(new THREE.BoxGeometry(5.5,.08,.28),new THREE.MeshBasicMaterial({color:0xeaffff}));
+ const stripe=new THREE.Mesh(new THREE.BoxGeometry(10.9,.08,.28),new THREE.MeshBasicMaterial({color:0xeaffff}));
  stripe.position.set(0,.37,2.7);ramp.add(stripe);
  ramps.push({mesh:ramp,u,lane,used:false,used1:false,used2:false});
 }
