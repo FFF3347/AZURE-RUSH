@@ -451,7 +451,19 @@ document.querySelectorAll('[data-challenge]').forEach(b=>b.addEventListener('cli
 
 function showToast(t){ui.toast.textContent=t;ui.toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>ui.toast.classList.remove('show'),1050);}
 let gamepads=[];
-function pollGamepads(){gamepads=Array.from(navigator.getGamepads?.()||[]);}
+const gamepadStartHeld=new Map();
+function pollGamepads(){
+ gamepads=Array.from(navigator.getGamepads?.()||[]);
+ for(let i=0;i<gamepads.length;i++){
+  const pad=gamepads[i];if(!pad)continue;
+  // Standard Gamepad mapping: Xbox 360 START is button 9.
+  const button=pad.buttons?.[9];
+  const held=!!button&&(button.pressed||(button.value||0)>.45);
+  const wasHeld=gamepadStartHeld.get(pad.index)||false;
+  if(held&&!wasHeld&&(state.mode==='playing'||state.mode==='paused'))pause();
+  gamepadStartHeld.set(pad.index,held);
+ }
+}
 function readControls(player){
  const keyboard=player===0?keys:keys2;
  const pad=gamepads[player];
