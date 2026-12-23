@@ -121,11 +121,19 @@ const frameSign=frames.normals[0].y<0?-1:1;
 for(let i=0;i<=segs;i++){
  const u=i/segs,p=curve.getPointAt(u),t=curve.getTangentAt(u).normalize();
  let n=frames.normals[i].clone().multiplyScalar(frameSign),b=frames.binormals[i].clone().multiplyScalar(frameSign);
- // Keep each loop's road frame radial and stable through its full revolution.
+ // Apply the inward-facing loop frame only while the centreline is actually
+ // on the circular loop. A simple Z-window also captured the approach/exit
+ // straights and twisted the road sideways before/after the loop.
  for(const loop of loopSpecs){
-  if(Math.abs(p.z-loop.z)<26&&p.y>-2&&p.y<58){
-   const radial=new THREE.Vector3(loop.x-p.x,loop.y-p.y,loop.z-p.z);
-   if(radial.lengthSq()>.001){n.copy(radial.normalize());b.crossVectors(t,n).normalize();n.crossVectors(b,t).normalize();}
+  const radial=new THREE.Vector3(loop.x-p.x,loop.y-p.y,loop.z-p.z);
+  const radiusError=Math.abs(radial.length()-loop.r);
+  if(radiusError<5 && p.y>-2 && p.y<58){
+   radial.addScaledVector(t,-radial.dot(t)).normalize();
+   if(radial.dot(n)<0) radial.negate();
+   const w=1-smoothstep(1.5,5,radiusError);
+   n.lerp(radial,w).normalize();
+   b.crossVectors(t,n).normalize();
+   n.crossVectors(b,t).normalize();
    break;
   }
  }
