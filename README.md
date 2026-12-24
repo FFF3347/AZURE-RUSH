@@ -70,13 +70,12 @@ npm run preview
 - Three.js 0.188.0 (RGBELoader, PMREM, EffectComposer, UnrealBloomPass, SMAA)
 - Vite 8.4.5
 - JavaScript ES modules
-- JSZip pour extraire les archives PBR
 - WebAudio pour les effets sonores
 - GitHub Actions et GitHub Pages pour le build et le déploiement
 
 ## Matériaux et crédits
 
-Les matériaux PBR sont récupérés depuis ambientCG (licence CC0) :
+Les matériaux PBR proviennent d'ambientCG (licence CC0) et sont hébergés dans le dépôt (`public/assets/pbr/`), sans téléchargement tiers au runtime :
 
 - [Rock 054](https://ambientcg.com/view?id=Rock054) — roches et îles.
 - [Concrete 042 D](https://ambientcg.com/view?id=Concrete042D) — chaussée.
@@ -88,7 +87,7 @@ La musique utilisée est **« Powers Rising » de Mikael Hellman & Lennart 3000*
 
 Chaque push sur main déclenche le workflow GitHub Actions :
 
-1. installation des dépendances ;
+1. installation reproductible des dépendances (`npm ci`, lockfile commité) ;
 2. contrôle syntaxique avec npm run check ;
 3. compilation avec npm run build ;
 4. publication de l'artefact sur GitHub Pages.
@@ -97,7 +96,7 @@ Chaque push sur main déclenche le workflow GitHub Actions :
 
 ## Pipeline graphique — limites techniques
 
-Le rendu utilise une HDRI convertie en environnement PMREM pour l'éclairage indirect et les reflets des matériaux PBR. Si le téléchargement HDRI échoue ou est bloqué, un environnement studio généré localement prend le relais. Les cartes normales et de rugosité sont procédurales et partagées pour limiter les appels de rendu.
+Le rendu utilise une HDRI convertie en environnement PMREM pour l'éclairage indirect et les reflets des matériaux PBR. La HDRI Poly Haven (CC0) est hébergée dans le dépôt ; si son chargement local échoue, un environnement studio généré localement prend le relais.
 
 Le flou de vitesse est une approximation basée sur le mouvement de la caméra, et non un buffer de vélocité par pixel. Les ombres de contact des pilotes sont des blobs doux complétés par les ombres directionnelles PCF. SMAA fournit un anticrénelage spatial ; le TAA accumulatif n'est pas activé, car l'historique temporel peut produire du ghosting sur une caméra de course rapide. Les reflets IBL sont physiquement basés sur l'environnement, mais ne sont pas des réflexions ray-tracées ni du screen-space reflection. En écran partagé, le post-traitement est volontairement contourné pour préserver les performances.
 

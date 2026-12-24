@@ -1,6 +1,5 @@
 import './style.css';
 import * as THREE from 'three';
-import JSZip from 'jszip';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -51,7 +50,7 @@ const fallbackEnv=pmremGenerator.fromScene(new RoomEnvironment(),.04);
 scene.environment=fallbackEnv.texture;
 scene.environmentIntensity=1.0;
 new RGBELoader().setDataType(THREE.HalfFloatType).load(
- 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr',
+ import.meta.env.BASE_URL+'assets/hdri/studio_small_09_1k.hdr',
  hdr=>{hdr.mapping=THREE.EquirectangularReflectionMapping;const env=pmremGenerator.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();fallbackEnv.texture.dispose();fallbackEnv.dispose();},
  undefined,()=>{console.warn('HDRI indisponible : environnement studio procédural conservé.')}
 );
@@ -204,7 +203,7 @@ function tubeAlong(offset,width,material){
 }
 tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
 
-// Ground-level OutRun-style left/right forks. The elevated decorative
+// Ground-level arcade-style left/right forks. The elevated decorative
 // bridges are removed: these lanes stay on the road plane and can be driven.
 const forkZones=[-1120,-3280,-5480];
 function findTrackUAtZ(targetZ){
@@ -376,7 +375,7 @@ for(let i=0;i<160;i++){
  const elevated=i%5===2;
  const mesh=new THREE.Mesh(ringGeo,ringMat),f=at(u);
  mesh.position.copy(placeOnTrack(u,lateral,elevated?2.55:1.25));
- // Upright Sonic-style ring: the ring plane spans the road direction and
+ // Upright collectible-style ring: the ring plane spans the road direction and
  // the road normal, while its axis points across the track.
  // TorusGeometry lies in local XY: orient its normal along the track tangent,
  // so the ring faces the approaching racer instead of lying alongside the road.
@@ -472,23 +471,20 @@ function updateBoostStreaks(dt){
  boostStreakGeo.attributes.position.needsUpdate=true;
 }
 
-// Real CC0 PBR archives from ambientCG. JSZip extracts actual color, normal and roughness maps.
+// Self-hosted CC0 PBR maps from ambientCG (see ASSETS.md). No runtime fetch
+// to third-party servers: color, normal and roughness maps ship in public/.
 async function loadPBR(id,target){
  try{
-  const response=await fetch('https://ambientcg.com/get?file='+id+'_1K-JPG.zip',{mode:'cors'});
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const zip=await JSZip.loadAsync(await response.arrayBuffer());
-  const files=Object.keys(zip.files);
-  async function pick(re){const name=files.find(n=>re.test(n));if(!name)return null;const blob=await zip.file(name).async('blob');return URL.createObjectURL(blob);}
-  const [color,normal,rough]=await Promise.all([pick(/_Color\.jpg$/i),pick(/_NormalGL\.jpg$/i),pick(/_Roughness\.jpg$/i)]);
+  const base=import.meta.env.BASE_URL+'assets/pbr/'+id+'_1K-JPG_';
   const loader=new THREE.TextureLoader();
   const load=(url)=>new Promise((resolve,reject)=>loader.load(url,resolve,undefined,reject));
-  if(color){const tint=target.color.clone();target.map=await load(color);target.color.copy(tint);target.map.colorSpace=THREE.SRGBColorSpace;target.map.wrapS=target.map.wrapT=THREE.RepeatWrapping;target.map.repeat.set(3,3);}
-  if(normal){target.normalMap=await load(normal);target.normalMap.wrapS=target.normalMap.wrapT=THREE.RepeatWrapping;target.normalScale.set(.65,.65);}
-  if(rough){target.roughnessMap=await load(rough);target.roughnessMap.wrapS=target.roughnessMap.wrapT=THREE.RepeatWrapping;}
+  const [color,normal,rough]=await Promise.all([load(base+'Color.jpg'),load(base+'NormalGL.jpg'),load(base+'Roughness.jpg')]);
+  const tint=target.color.clone();target.map=color;target.color.copy(tint);target.map.colorSpace=THREE.SRGBColorSpace;target.map.wrapS=target.map.wrapT=THREE.RepeatWrapping;target.map.repeat.set(3,3);
+  target.normalMap=normal;target.normalMap.wrapS=target.normalMap.wrapT=THREE.RepeatWrapping;target.normalScale.set(.65,.65);
+  target.roughnessMap=rough;target.roughnessMap.wrapS=target.roughnessMap.wrapT=THREE.RepeatWrapping;
   target.needsUpdate=true;
   $('loading-note').textContent='TEXTURES PBR CC0 CHARGÉES · '+id.toUpperCase();
- }catch(err){console.warn('PBR '+id+' unavailable',err);$('loading-note').textContent='TEXTURES PBR EN RETRY · '+id.toUpperCase();}
+ }catch(err){console.warn('PBR '+id+' unavailable, procedural material kept',err);$('loading-note').textContent='TEXTURES PBR INDISPONIBLES · '+id.toUpperCase();}
 }
 const rockPBR=islandMat;const roadPBR=materials.road.clone();
 loadPBR('Rock054',rockPBR);
@@ -497,7 +493,7 @@ const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{ma
 
 // Lightweight WebAudio sound design: synthesized engine, jump, boost and collectible cues.
 let audioCtx=null, master=null, muted=false, engineOsc=null, engineGain=null, musicTrack=null;
-function audioInit(){if(audioCtx)return;musicTrack=new Audio('https://audio.mikaelhellman.com/tracks/powers-rising.mp3?v=15f3fdc0');musicTrack.loop=true;musicTrack.preload='auto';musicTrack.volume=.42;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);const noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const noiseData=noiseBuffer.getChannelData(0);for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;const sea=audioCtx.createBufferSource();sea.buffer=noiseBuffer;sea.loop=true;const seaFilter=audioCtx.createBiquadFilter();seaFilter.type='lowpass';seaFilter.frequency.value=620;const seaGain=audioCtx.createGain();seaGain.gain.value=.035;sea.connect(seaFilter);seaFilter.connect(seaGain);seaGain.connect(master);sea.start();engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
+function audioInit(){if(audioCtx)return;musicTrack=new Audio(import.meta.env.BASE_URL+'assets/audio/powers-rising.mp3');musicTrack.loop=true;musicTrack.preload='auto';musicTrack.volume=.42;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);const noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const noiseData=noiseBuffer.getChannelData(0);for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;const sea=audioCtx.createBufferSource();sea.buffer=noiseBuffer;sea.loop=true;const seaFilter=audioCtx.createBiquadFilter();seaFilter.type='lowpass';seaFilter.frequency.value=620;const seaGain=audioCtx.createGain();seaGain.gain.value=.035;sea.connect(seaFilter);seaFilter.connect(seaGain);seaGain.connect(master);sea.start();engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
 function tone(freq,duration=.12,type='sine',volume=.16,slide=0){if(!audioCtx||muted)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),audioCtx.currentTime+duration);g.gain.setValueAtTime(volume,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+duration);}
 function sound(name){
  if(!audioCtx||muted)return;
@@ -766,7 +762,7 @@ function update(dt,time){
  if(gameMode==='solo'&&state.mode==='playing'&&ghostPlayback.length){const sample=ghostPlayback[Math.min(ghostPlayback.length-1,Math.floor(state.elapsed/GHOST_SAMPLE_STEP))];if(sample){const gf=at(sample[0]);ghostActor.position.copy(gf.p).addScaledVector(gf.b,sample[1]).addScaledVector(gf.n,.16+sample[2]);ghostActor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gf.b,gf.n,gf.t.clone().negate()));ghostActor.visible=true;}}else ghostActor.visible=false;
  if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time,1);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
  for(const r of rings)if(r.active){
- // Spin around the upright diameter, like classic Sonic collectibles.
+ // Spin around the upright diameter, like classic arcade collectibles.
  r.mesh.rotateY(dt*3.8);
  r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.035);
 }

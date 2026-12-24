@@ -10,7 +10,6 @@
     "check": "node --check src/main.js"
   },
   "dependencies": {
-    "jszip": "^3.10.1",
     "three": "0.188.0"
   },
   "devDependencies": {
