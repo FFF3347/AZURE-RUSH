@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 const $ = (id) => document.getElementById(id);
-const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), duoStart:$('duo-start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note'), settings:$('settings-panel'), settingsDevice:$('settings-device'), settingsDescription:$('settings-description'), duoHud:$('duo-hud'), splitDivider:$('split-divider'), p1Speed:$('p1-speed'),p2Speed:$('p2-speed'),p1Rings:$('p1-rings'),p2Rings:$('p2-rings') };
+const ui = { rings:$('rings'), speed:$('speed'), boost:$('boost-meter'), intro:$('intro'), start:$('start'), duoStart:$('duo-start'), pause:$('pause-panel'), resume:$('resume'), finish:$('finish-panel'), final:$('final-score'), toast:$('toast'), status:$('status'), sound:$('sound-toggle'), loading:$('loading-note'), settings:$('settings-panel'), settingsDevice:$('settings-device'), settingsDescription:$('settings-description'), duoHud:$('duo-hud'), splitDivider:$('split-divider'), p1Speed:$('p1-speed'),p2Speed:$('p2-speed'),p1Rings:$('p1-rings'),p2Rings:$('p2-rings'),challengeHud:$('challenge-hud'),comboMeter:$('combo-meter'),ghostDelta:$('ghost-delta') };
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 const scene = new THREE.Scene();
@@ -791,13 +791,48 @@ function updateFireworks(dt){
   fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkMaterial.opacity=.98;
  }
 }
-const state={mode:'intro',u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,shake:0,finished:false,collisionCooldown:0,jumpLatch:false,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
-const state2={u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,shake:0,finished:false,collisionCooldown:0,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
+const state={mode:'intro',u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,comboTimer:0,bestCombo:0,collisions:0,shake:0,finished:false,collisionCooldown:0,jumpLatch:false,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
+const state2={u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,comboTimer:0,bestCombo:0,collisions:0,shake:0,finished:false,collisionCooldown:0,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
 const keys={left:false,right:false,boost:false,jump:false};
 const keys2={left:false,right:false,boost:false,jump:false};
 let analogX=0;
 let gameMode='solo',selectedLevel='azure',selectedChallenge='classic';
 const CAMPAIGN=['azure','neon','frost','canyon','emerald'];
+/* v0.3.0 challenge — ghost (best time per level, local), medals, combos.
+   Combo: rings, turbo pads/orbs, ramps and trick landings chained within
+   4 s raise the multiplier (x2 at 4, x3 at 7, x4 at 10, x5 at 13);
+   an unshielded collision breaks the chain. Medals per level, persisted:
+   bronze = finish, silver = 18 rings or under 175 s, gold = 25 rings
+   and under 170 s. */
+const COMBO_WINDOW=4;
+const comboMultiplier=st=>Math.min(5,1+Math.floor(Math.max(0,(st.combo||0)-1)/3));
+function awardCombo(st,base){
+ const before=comboMultiplier(st);
+ st.combo=(st.combo||0)+1;st.comboTimer=COMBO_WINDOW;st.bestCombo=Math.max(st.bestCombo||0,st.combo);
+ const mult=comboMultiplier(st),award=Math.round(base*mult);st.score+=award;
+ if(mult>before)showToast('COMBO ×'+mult+' · '+st.combo+' ENCHAÎNÉS');
+ return award;
+}
+function breakCombo(st){
+ if((st.combo||0)>=4)showToast('💥 COMBO PERDU · ×'+comboMultiplier(st));
+ st.combo=0;st.comboTimer=0;
+}
+const MEDALS=[{icon:'○',name:'AUCUNE MÉDAILLE'},{icon:'🥉',name:'BRONZE'},{icon:'🥈',name:'ARGENT'},{icon:'🥇',name:'OR'}];
+function medalFor(elapsed,rings){return rings>=25&&elapsed<170?3:(rings>=18||elapsed<175)?2:1;}
+function storedMedal(level){try{return Math.min(3,Math.max(0,Number(localStorage.getItem('azure-rush-medal-'+level))||0));}catch(e){return 0;}}
+function refreshMedalMenu(){document.querySelectorAll('[data-medal]').forEach(el=>{const m=storedMedal(el.dataset.medal);el.textContent=MEDALS[m].icon+' '+(m?MEDALS[m].name:'Aucune médaille');});}
+function ghostDeltaSeconds(){
+ if(!ghostPlayback.length)return null;
+ // Time at which the ghost reached the player's current progress (binary
+ // search, samples are monotonic in u); positive = player ahead.
+ let lo=0,hi=ghostPlayback.length-1;
+ if(state.u<=ghostPlayback[0][0])return 0-state.elapsed;
+ if(state.u>=ghostPlayback[hi][0])return ghostBestTime-state.elapsed;
+ while(lo<hi){const mid=(lo+hi)>>1;if(ghostPlayback[mid][0]<state.u)lo=mid+1;else hi=mid;}
+ const a=ghostPlayback[Math.max(0,lo-1)],b=ghostPlayback[lo];
+ const span=Math.max(1e-9,b[0]-a[0]),frac=clamp((state.u-a[0])/span,0,1);
+ return (Math.max(0,lo-1)+frac)*GHOST_SAMPLE_STEP-state.elapsed;
+}
 const levelThemes={
  azure:{name:'AZURE COAST',sky:[0xb3e7ed,0x298fd6],fog:0x91e2ee,fogDensity:.00155,water:[0x043f50,0x14c7c1],road:0x263e48,rail:0xffb35e,rock:0x547f78,foliage:0x32a98d,leaf:0x78d5a5,coral:0xff765f,gold:0xffc64f,cyan:0x61ffe7,sun:0xffe6a1,sunLight:0xfff1d0,fill:0x5de9e2},
  neon:{name:'NEON BAY',sky:[0x301b66,0x090d2b],fog:0x211c55,fogDensity:.0019,water:[0x081b4c,0x1745a8],road:0x141d3c,rail:0xff3dcb,rock:0x252a58,foliage:0x452a83,leaf:0x7d35ba,coral:0xff3dcb,gold:0x47f5ff,cyan:0x76fff2,sun:0xff4bc8,sunLight:0x9d68ff,fill:0x3e9bff},
@@ -821,7 +856,7 @@ function buildBiomeSet(id){
 for(const id of ['neon','frost','canyon','emerald'])buildBiomeSet(id);
 function applyLevel(id,save=true){const t=levelThemes[id]||levelThemes.azure;selectedLevel=id;for(const [key,group] of Object.entries(biomeSets))group.visible=key===id;scene.fog.color.setHex(t.fog);scene.fog.density=t.fogDensity;skyMat.uniforms.horizon.value.setHex(t.sky[0]);skyMat.uniforms.zenith.value.setHex(t.sky[1]);waterMat.uniforms.waterA.value.setHex(t.water[0]);waterMat.uniforms.waterB.value.setHex(t.water[1]);materials.road.color.setHex(t.road);materials.rail.color.setHex(t.rail);materials.rock.color.setHex(t.rock);materials.rockDark.color.setHex(t.rock);materials.foliage.color.setHex(t.foliage);materials.leaf.color.setHex(t.leaf);materials.coral.color.setHex(t.coral);materials.gold.color.setHex(t.gold);materials.cyan.color.setHex(t.cyan);sunBall.material.color.setHex(t.sun);sun.color.setHex(t.sunLight);fill.color.setHex(t.fill);document.querySelectorAll('[data-level]').forEach(b=>b.classList.toggle('active',b.dataset.level===id));document.querySelector('.intro .eyebrow').innerHTML='<span></span> '+t.name+' · STAGE 0'+(Object.keys(levelThemes).indexOf(id)+1);if(save){try{localStorage.setItem('azure-rush-level',id);}catch(e){}}if(audioCtx&&musicPlaying&&musicLevel!==id)startMusic(id);}
 try{const savedLevel=localStorage.getItem('azure-rush-level');if(levelThemes[savedLevel])selectedLevel=savedLevel;}catch(e){}
-applyLevel(selectedLevel,false);
+applyLevel(selectedLevel,false);refreshMedalMenu();
 document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>applyLevel(b.dataset.level)));
 document.querySelectorAll('[data-challenge]').forEach(b=>b.addEventListener('click',()=>{selectedChallenge=b.dataset.challenge;document.querySelectorAll('[data-challenge]').forEach(x=>x.classList.toggle('active',x===b));showToast('DÉFI : '+b.textContent.trim());}));
 
@@ -859,9 +894,9 @@ function readControls(player){
 addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gamepad.id||'GAMEPAD')));
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
-function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.visualJump=0;st.visualRoll=0;st.visualPitch=0;st.visualLean=0;st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(!muted)startMusic(selectedLevel);showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
+function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel)||localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.visualJump=0;st.visualRoll=0;st.visualPitch=0;st.visualLean=0;st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.combo=0;st.comboTimer=0;st.bestCombo=0;st.collisions=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');ui.challengeHud.classList.toggle('hidden',gameMode!=='solo');audioInit();audioCtx?.resume();if(!muted)startMusic(selectedLevel);showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':(ghostPlayback.length?'👻 FANTÔME · RECORD '+ghostBestTime.toFixed(2)+' S À BATTRE':'👻 PREMIÈRE COURSE · CRÉE TON FANTÔME'));}
 function pause(){if(state.mode==='playing'){state.mode='paused';stopMusic(.35);engineUpdate(0);ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)startMusic(selectedLevel,.7);ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');}}
-function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
+function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');ui.challengeHud.classList.add('hidden');refreshMedalMenu();$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.hasAttribute('data-control')&&b.id!=='sound-toggle'&&b.id!=='analog-stick'){audioInit();sound('ui');}});
 $('pause-game').addEventListener('click',pause);ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('pause-main-menu').addEventListener('click',returnToMainMenu);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
 $('next-level').addEventListener('click',()=>{const next=CAMPAIGN[CAMPAIGN.indexOf(selectedLevel)+1];if(next){applyLevel(next);reset(gameMode);}else returnToMainMenu();});
@@ -942,14 +977,14 @@ function advanceRacer(st,k,dt){
   st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
   return;
  }
- st.elapsed+=dt;st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
+ st.elapsed+=dt;if(st.comboTimer>0){st.comboTimer-=dt;if(st.comboTimer<=0)st.combo=0;}st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
  const boosting=k.boost&&st.boost>0;boostEffectIntensity=Math.max(boostEffectIntensity,boosting?1:0);const target=st.activePower==='turbo'?70:(boosting?58:42);
  if(boosting){st.boost=Math.max(0,st.boost-20*dt);st.speed=lerp(st.speed,st.activePower==='turbo'?76:62,dt*2.2);}else{st.boost=Math.min(100,st.boost+9*dt);st.speed=lerp(st.speed,target,dt*1.35);}
  st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral+=st.velocity*dt;const edge=lateralLimitAt(st.u);if(Math.abs(st.lateral)>edge){st.lateral=Math.sign(st.lateral)*edge;st.velocity*=.18;}st.u+=st.speed*dt/trackLength;
  const wasAirborne=st.jump>.05;st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
  if(k.jump&&!st.jumpLatch&&st.jump<=.02){st.jumpV=12.8;st.jump=.01;sound('jump');}
  if(st.jump>.25){st.airTime+=dt;if((k.left||k.right)&&st.trickCooldown<=0){st.trickSpin+=(k.left?-1:1)*Math.PI*1.5;st.trickValue+=150;st.trickCooldown=.42;showToast('FIGURE AÉRIENNE +150');sound('trick');}}
- if(wasAirborne&&st.jump<=.02){if(st.airTime>.25)sound('land');if(st.trickValue){const award=st.trickValue+Math.round(st.airTime*120);st.score+=award;st.combo++;showToast('ATTERRISSAGE PARFAIT · +'+award);sound('trick');}st.airTime=0;st.trickSpin=0;st.trickValue=0;}
+ if(wasAirborne&&st.jump<=.02){if(st.airTime>.25)sound('land');if(st.trickValue){const award=awardCombo(st,st.trickValue+Math.round(st.airTime*120));showToast('ATTERRISSAGE PARFAIT · +'+award+(comboMultiplier(st)>1?' · COMBO ×'+comboMultiplier(st):''));sound('trick');}st.airTime=0;st.trickSpin=0;st.trickValue=0;}
  st.jumpLatch=!!k.jump;st.score+=Math.round(st.speed*dt*2);
  if(!st.finishAnnounced&&st.prevU<.95&&st.u>=.95){st.finishAnnounced=true;showToast('DERNIER SPRINT · ARRIVÉE EN VUE');}
  if(st.prevU<FINISH_U&&st.u>=FINISH_U){st.finished=true;st.score+=500;showToast('🏁 ARRIVÉE · +500');sound('finish');}
@@ -966,7 +1001,7 @@ function resolvePipCollision(dt){
  state2.lateral=clamp(midpoint+direction*.94,-lateralLimitAt(state2.u),lateralLimitAt(state2.u));
  state.velocity-=direction*5.2;state2.velocity+=direction*5.2;
  state.speed=Math.max(16,state.speed*.94);state2.speed=Math.max(16,state2.speed*.94);
- state.shake=state2.shake=.28;state.collisionCooldown=state2.collisionCooldown=.34;
+ state.shake=state2.shake=.28;state.collisionCooldown=state2.collisionCooldown=.34;breakCombo(state);breakCombo(state2);
  sound('hit');
 }
 const contactShadowTexture=(()=>{const size=96,data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=Math.hypot((x-size/2)/(size/2),(y-size/2)/(size/2));const a=Math.max(0,1-d*d);const k=(y*size+x)*4;data[k]=8;data[k+1]=20;data[k+2]=28;data[k+3]=Math.round(150*a*a);}const tex=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);tex.needsUpdate=true;return tex;})();
@@ -984,15 +1019,15 @@ function update(dt,time){
  waterMat.uniforms.time.value=time;
  if(state.mode==='playing'){
   advanceRacer(state,readControls(0),dt);if(gameMode==='solo'){ghostSampleClock+=dt;if(ghostSampleClock>=GHOST_SAMPLE_STEP){ghostSampleClock-=GHOST_SAMPLE_STEP;ghostSamples.push([state.u,state.lateral,state.jump]);}}if(gameMode==='duo'){advanceRacer(state2,readControls(1),dt);resolvePipCollision(dt);}
-  for(const r of rings){if(!r.active)continue;const racers=gameMode==='duo'?[state,state2]:[state];let winner=null,best=.007;for(const st of racers){const du=Math.abs(r.u-st.u);if(du<.00028&&Math.abs(r.lateral-st.lateral)<(st.activePower==='magnet'?5.2:1.35)&&(!r.elevated||st.jump>0.8)){best=du;winner=st;}}if(winner){r.active=false;r.mesh.visible=false;winner.rings++;winner.score+=100;winner.boost=Math.min(100,winner.boost+2.2);sound('ring');}}
-  for(const o of obstacles){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'hit1':'hit2';if(gameMode==='solo'?o.hit:o[flag])continue;if(Math.abs(o.u-st.u)<.00032&&Math.abs(o.lane-st.lateral)<1.55&&st.jump<1.6){if(gameMode==='solo')o.hit=true;else o[flag]=true;o.mesh.visible=gameMode==='solo'||(o.hit1&&o.hit2)?false:true;if(st.activePower==='shield'){st.activePower=null;st.powerTimer=0;showToast('BOUCLIER · IMPACT ABSORBÉ');sound('power');}else{st.speed=Math.max(13,st.speed*.56);st.shake=.45;st.tumble=.78;st.score=Math.max(0,st.score-100);sound('hit');}}}}
-  for(const b of boosts){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?b.used:b[flag])continue;if(st.prevU<b.u&&st.u>=b.u&&Math.abs(st.lateral)<2.6&&st.jump<2.2){if(gameMode==='solo')b.used=true;else b[flag]=true;b.mesh.visible=gameMode==='solo'||(b.used1&&b.used2)?false:true;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);sound('boost');}}}
+  for(const r of rings){if(!r.active)continue;const racers=gameMode==='duo'?[state,state2]:[state];let winner=null,best=.007;for(const st of racers){const du=Math.abs(r.u-st.u);if(du<.00028&&Math.abs(r.lateral-st.lateral)<(st.activePower==='magnet'?5.2:1.35)&&(!r.elevated||st.jump>0.8)){best=du;winner=st;}}if(winner){r.active=false;r.mesh.visible=false;winner.rings++;awardCombo(winner,100);winner.boost=Math.min(100,winner.boost+2.2);sound('ring');}}
+  for(const o of obstacles){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'hit1':'hit2';if(gameMode==='solo'?o.hit:o[flag])continue;if(Math.abs(o.u-st.u)<.00032&&Math.abs(o.lane-st.lateral)<1.55&&st.jump<1.6){if(gameMode==='solo')o.hit=true;else o[flag]=true;o.mesh.visible=gameMode==='solo'||(o.hit1&&o.hit2)?false:true;if(st.activePower==='shield'){st.activePower=null;st.powerTimer=0;showToast('BOUCLIER · IMPACT ABSORBÉ');sound('power');}else{st.speed=Math.max(13,st.speed*.56);st.shake=.45;st.tumble=.78;st.score=Math.max(0,st.score-100);st.collisions++;breakCombo(st);sound('hit');}}}}
+  for(const b of boosts){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?b.used:b[flag])continue;if(st.prevU<b.u&&st.u>=b.u&&Math.abs(st.lateral)<2.6&&st.jump<2.2){if(gameMode==='solo')b.used=true;else b[flag]=true;b.mesh.visible=gameMode==='solo'||(b.used1&&b.used2)?false:true;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);awardCombo(st,50);sound('boost');}}}
   // Keep all ramps visible: hiding by a small progress threshold made them vanish while still in view.
-  for(const p of powerups){p.mesh.rotation.y+=dt*1.8;for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?p.used:p[flag])continue;if(Math.abs(p.u-st.u)<.00032&&Math.abs(p.lane-st.lateral)<2.5){if(gameMode==='solo')p.used=true;else p[flag]=true;p.mesh.visible=gameMode==='solo'||(p.used1&&p.used2)?false:true;st.activePower=p.type;st.powerTimer=p.type==='turbo'?5.5:8;st.boost=Math.min(100,st.boost+18);showToast(({shield:'BOUCLIER',magnet:'AIMANT À RINGS',turbo:'TURBO'}[p.type])+' · '+Math.ceil(st.powerTimer)+' S');sound('power');}}}
+  for(const p of powerups){p.mesh.rotation.y+=dt*1.8;for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?p.used:p[flag])continue;if(Math.abs(p.u-st.u)<.00032&&Math.abs(p.lane-st.lateral)<2.5){if(gameMode==='solo')p.used=true;else p[flag]=true;p.mesh.visible=gameMode==='solo'||(p.used1&&p.used2)?false:true;st.activePower=p.type;st.powerTimer=p.type==='turbo'?5.5:8;if(p.type==='turbo')awardCombo(st,50);st.boost=Math.min(100,st.boost+18);showToast(({shield:'BOUCLIER',magnet:'AIMANT À RINGS',turbo:'TURBO'}[p.type])+' · '+Math.ceil(st.powerTimer)+' S');sound('power');}}}
   // Swept crossing (prevU -> u) so a frame can never jump over the ramp,
   // and lateral tolerance matching the ramp's full visual width: driving
   // over any part of the 11.45-wide ramp launches, as it looks like it should.
-  for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(st.prevU<r.u&&st.u>=r.u&&Math.abs(r.lane-st.lateral)<5.5&&st.jump<2.2){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,Math.min(18,15+st.speed*.045));st.jump=Math.max(st.jump,.04);st.score+=75;showToast('TREMPLIN · FIGURE +75');sound('ramp');}}}
+  for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(st.prevU<r.u&&st.u>=r.u&&Math.abs(r.lane-st.lateral)<5.5&&st.jump<2.2){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,Math.min(18,15+st.speed*.045));st.jump=Math.max(st.jump,.04);const rampAward=awardCombo(st,75);showToast('TREMPLIN · FIGURE +'+rampAward+(comboMultiplier(st)>1?' · COMBO ×'+comboMultiplier(st):''));sound('ramp');}}}
   state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);state.tumble=Math.max(0,state.tumble-dt);state2.tumble=Math.max(0,state2.tumble-dt);
   if(state.finished&&(gameMode==='solo'||state2.finished)){
    if(finishCelebration.timer<0){finishCelebration.timer=1.5;launchFireworks();}
@@ -1006,12 +1041,18 @@ function update(dt,time){
      $('campaign-progress').textContent='CAMPAGNE · STAGE '+(stageIndex+1)+'/'+CAMPAIGN.length+' · '+levelThemes[selectedLevel].name+(nextLevel?' → '+levelThemes[nextLevel].name:' · TERMINÉE 🏆');
      $('next-level').textContent=nextLevel?('NIVEAU SUIVANT · '+levelThemes[nextLevel].name+' ↗'):'CAMPAGNE TERMINÉE · MENU ↗';
      if(gameMode==='solo'){
-      const ghostKey='azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle;try{if(state.elapsed<ghostBestTime&&ghostSamples.length>2)localStorage.setItem(ghostKey,JSON.stringify({elapsed:state.elapsed,samples:ghostSamples}));}catch(e){}
+      const previousGhostTime=ghostBestTime,newRecord=state.elapsed<previousGhostTime;try{if(newRecord&&ghostSamples.length>2)localStorage.setItem('azure-rush-ghost-'+selectedLevel,JSON.stringify({elapsed:state.elapsed,samples:ghostSamples}));}catch(e){}
       const key='azure-rush-best-'+selectedLevel+'-'+selectedChallenge;let best=0;try{best=Number(localStorage.getItem(key))||0;if(!best||state.elapsed<best){localStorage.setItem(key,String(state.elapsed));best=state.elapsed;}}catch(e){}
       const objective=selectedChallenge==='ringhunt'?(state.rings>=25?'OBJECTIF ATTEINT':'OBJECTIF : 25 RINGS · '+state.rings+'/25'):selectedChallenge==='time'?'CHRONO · '+state.elapsed.toFixed(2)+' S':'RECORD · '+best.toFixed(2)+' S';
       const rank=state.rings>=25&&state.elapsed<170?'S':state.rings>=18?'A':state.rings>=10?'B':'C';
-      ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective;
-     }else ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';
+      const medal=medalFor(state.elapsed,state.rings),previousMedal=storedMedal(selectedLevel);
+      try{if(medal>previousMedal)localStorage.setItem('azure-rush-medal-'+selectedLevel,String(medal));}catch(e){}
+      refreshMedalMenu();
+      const ghostText=!Number.isFinite(previousGhostTime)?'👻 FANTÔME CRÉÉ · '+state.elapsed.toFixed(2)+' S':newRecord?'👻 NOUVEAU RECORD · −'+(previousGhostTime-state.elapsed).toFixed(2)+' S SUR TON FANTÔME':'👻 FANTÔME DEVANT · +'+(state.elapsed-previousGhostTime).toFixed(2)+' S';
+      const nextMedal=medal===1?' · PROCHAIN ARGENT : 18 RINGS OU < 175 S':medal===2?' · PROCHAIN OR : 25 RINGS + < 170 S':'';
+      $('medal-result').textContent=MEDALS[medal].icon+' MÉDAILLE '+MEDALS[medal].name+(medal>previousMedal?' · NOUVELLE !':'')+nextMedal;
+      ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective+' · MEILLEUR COMBO ×'+comboMultiplier({combo:state.bestCombo})+' ('+state.bestCombo+') · '+ghostText;
+     }else{$('medal-result').textContent='';ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';}
     }
    }
   }
@@ -1031,6 +1072,7 @@ function update(dt,time){
  sky.position.copy(camera.position);
  ui.rings.textContent=String(state.rings).padStart(3,'0');ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');ui.boost.style.width=state.boost+'%';
  ui.p1Speed.textContent=Math.round(state.speed*3.6)+' KM/H';ui.p2Speed.textContent=Math.round(state2.speed*3.6)+' KM/H';ui.p1Rings.textContent=state.rings+' RINGS';ui.p2Rings.textContent=state2.rings+' RINGS';
+ if(gameMode==='solo'){const mult=comboMultiplier(state);ui.comboMeter.textContent=state.combo>0?'COMBO ×'+mult+' · '+state.combo+' · '+Math.max(0,state.comboTimer).toFixed(1)+' S':'COMBO ×1';ui.comboMeter.classList.toggle('hot',mult>=3);const gd=state.mode==='playing'?ghostDeltaSeconds():null;if(gd===null){ui.ghostDelta.textContent='👻 FANTÔME À CRÉER';ui.ghostDelta.className='';}else{ui.ghostDelta.textContent='👻 '+(gd>=0?'+':'−')+Math.abs(gd).toFixed(2)+' S';ui.ghostDelta.className=gd>=0?'ahead':'behind';}}
  ui.status.textContent=gameMode==='duo'?'P1 '+Math.round(state.speed*3.6)+' · P2 '+Math.round(state2.speed*3.6):(state.activePower?state.activePower.toUpperCase()+' · '+Math.ceil(state.powerTimer)+'S':'AZURE RUSH · FULL THROTTLE');
  const a=particleGeo.attributes.position;for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-Math.max(state.speed,state2.speed)*dt*1.7);}a.needsUpdate=true;
 }
@@ -1055,4 +1097,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.2.3 · FONDUS AUDIBLES · BRUITAGES DISCRETS · READY';
+ui.loading.textContent='V0.3.0 · FANTÔME · MÉDAILLES · COMBOS · READY';

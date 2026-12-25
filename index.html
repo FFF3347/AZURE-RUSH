@@ -16,6 +16,7 @@
       <div class="hud">
         <div class="hud-chip"><span class="hud-icon">◇</span><strong id="rings">000</strong><small>RINGS</small></div>
         <div class="hud-chip speed-chip"><strong id="speed">000</strong><small>KM/H</small></div>
+        <div class="challenge-hud hidden" id="challenge-hud"><span id="combo-meter">COMBO ×1</span><span id="ghost-delta">FANTÔME —</span></div>
         <div class="boost-wrap"><span>BOOST</span><div class="boost-track"><i id="boost-meter"></i></div></div><button id="pause-game" class="pause-game-btn hidden" type="button" aria-label="Mettre le jeu en pause">Ⅱ PAUSE</button>
       </div>
     </header>
@@ -36,11 +37,11 @@
       </div></div>
       <div class="menu-actions"><button id="start" class="primary-btn">LANCER EN SOLO <span>↗</span></button><button id="duo-start" class="secondary-btn">⚡ 2 JOUEURS</button><button id="settings-open" class="secondary-btn">⚙ RÉGLAGES</button></div>
       <div class="level-picker"><div class="level-title">CHOISIS TON CIRCUIT</div><div class="level-grid">
-        <button class="level-card active" data-level="azure"><i class="level-swatch azure"></i><strong>AZURE COAST</strong><small>Îles tropicales · Jour</small></button>
-        <button class="level-card" data-level="neon"><i class="level-swatch neon"></i><strong>NEON BAY</strong><small>Métropole · Nuit</small></button>
-        <button class="level-card" data-level="frost"><i class="level-swatch frost"></i><strong>FROSTLINE</strong><small>Glaciers · Aurore</small></button>
-        <button class="level-card" data-level="canyon"><i class="level-swatch canyon"></i><strong>RED CANYON</strong><small>Désert · Crépuscule</small></button>
-        <button class="level-card" data-level="emerald"><i class="level-swatch emerald"></i><strong>EMERALD RUINS</strong><small>Jungle · Brume</small></button>
+        <button class="level-card active" data-level="azure"><i class="level-swatch azure"></i><strong>AZURE COAST</strong><small>Îles tropicales · Jour</small><small class="medal-line" data-medal="azure">○ Aucune médaille</small></button>
+        <button class="level-card" data-level="neon"><i class="level-swatch neon"></i><strong>NEON BAY</strong><small>Métropole · Nuit</small><small class="medal-line" data-medal="neon">○ Aucune médaille</small></button>
+        <button class="level-card" data-level="frost"><i class="level-swatch frost"></i><strong>FROSTLINE</strong><small>Glaciers · Aurore</small><small class="medal-line" data-medal="frost">○ Aucune médaille</small></button>
+        <button class="level-card" data-level="canyon"><i class="level-swatch canyon"></i><strong>RED CANYON</strong><small>Désert · Crépuscule</small><small class="medal-line" data-medal="canyon">○ Aucune médaille</small></button>
+        <button class="level-card" data-level="emerald"><i class="level-swatch emerald"></i><strong>EMERALD RUINS</strong><small>Jungle · Brume</small><small class="medal-line" data-medal="emerald">○ Aucune médaille</small></button>
       </div></div>
       <div class="controls-hint"><kbd>←</kbd><kbd>→</kbd> PILOTER <kbd>ESPACE</kbd> SAUTER <kbd>SHIFT</kbd> BOOST</div>
       <div class="loading-note" id="loading-note">PRÉPARATION DU CIRCUIT 3D…</div>
@@ -71,8 +72,8 @@
       <div class="touch-actions"><button data-control="jump">JUMP</button><button data-control="boost">BOOST</button></div>
     </div>
     <div class="toast" id="toast"></div>
-    <div class="finish-panel hidden" id="finish-panel"><div class="eyebrow">🏁 ARRIVÉE · RUN COMPLETE</div><h2>WHAT A RIDE.</h2><p id="final-score"></p><p id="campaign-progress" class="campaign-progress"></p><div class="menu-actions centered"><button id="next-level" class="primary-btn">NIVEAU SUIVANT <span>↗</span></button><button id="again" class="secondary-btn">REJOUER</button><button id="finish-menu" class="secondary-btn">⌂ MENU</button></div></div>
-    <footer><span>AZURE RUSH <b>0.2.3</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
+    <div class="finish-panel hidden" id="finish-panel"><div class="eyebrow">🏁 ARRIVÉE · RUN COMPLETE</div><h2>WHAT A RIDE.</h2><p id="final-score"></p><p id="medal-result" class="medal-result"></p><p id="campaign-progress" class="campaign-progress"></p><div class="menu-actions centered"><button id="next-level" class="primary-btn">NIVEAU SUIVANT <span>↗</span></button><button id="again" class="secondary-btn">REJOUER</button><button id="finish-menu" class="secondary-btn">⌂ MENU</button></div></div>
+    <footer><span>AZURE RUSH <b>0.3.0</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>

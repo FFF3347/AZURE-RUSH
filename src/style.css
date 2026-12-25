@@ -116,3 +116,12 @@
 .music-credit{font-size:9px;letter-spacing:1px;color:#c5e9efb3;margin-top:10px}
 
 .campaign-progress{font-size:10px!important;letter-spacing:2px;font-weight:800;color:#8fffe4!important;margin:-12px 0 22px!important}
+
+/* v0.3.0 challenge: combo + ghost delta HUD, medals */
+.challenge-hud{position:absolute;top:86px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none;z-index:5}
+.challenge-hud span{padding:7px 12px;border:1px solid #d5faff38;border-radius:999px;background:#082c3c99;backdrop-filter:blur(12px);font-size:10px;font-weight:900;letter-spacing:1.6px;color:#dff9ff;white-space:nowrap}
+#combo-meter{color:#ffe27a}#combo-meter.hot{color:#063044;background:linear-gradient(105deg,#ffe27a,#ffb35e);border-color:#ffe27a}
+#ghost-delta.ahead{color:#7dffb0}#ghost-delta.behind{color:#ff9d8a}
+.medal-line{font-weight:800;color:#ffe2a1!important}
+.medal-result{font-size:13px!important;font-weight:900;letter-spacing:1.4px;color:#ffe2a1!important;margin:-14px 0 18px!important}
+@media(max-width:700px){.challenge-hud{top:74px;gap:5px}.challenge-hud span{padding:6px 9px;font-size:8px;letter-spacing:1px}}
