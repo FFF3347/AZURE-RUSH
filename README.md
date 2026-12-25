@@ -15,6 +15,7 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 - **3 modes** : Classique, Time Attack et Ring Hunt (objectif 25 rings), avec meilleur chrono mémorisé par niveau et mode.
 - **Ghost racer** : fantôme de la meilleure course personnelle, enregistré localement par circuit et véhicule puis rejoué lors de la tentative suivante.
 - **Décors dédiés** : skyline néon, cristaux de glace, arches du canyon et ruines de jungle selon le niveau.
+- **v0.2.1** : bords de route respectés hors bifurcations, décor replacé hors de la chaussée, musique distincte par stage avec fondu croisé, transitions de cascades (saut, figure, réception, inclinaison) adoucies.
 - **Arrivée et campagne** : portique d'arrivée à damier, ligne d'arrivée, décélération en roue libre après le franchissement, feux d'artifice, écran de résultats (rang S/A/B/C, chrono, rings, score) et enchaînement des 5 stages dans l'ordre Azure Coast → Neon Bay → Frostline → Red Canyon → Emerald Ruins, progression mémorisée localement.
 - **Turbos en double chevron** jaune pulsé, lisibles de loin, remplaçant l'ancien rectangle lumineux.
 - Grand final avec feux d'artifice au premier plan et explosions sonores WebAudio.
@@ -83,7 +84,7 @@ Les matériaux PBR proviennent d'ambientCG (licence CC0) et sont hébergés dans
 - [Concrete 042 D](https://ambientcg.com/view?id=Concrete042D) — chaussée.
 - [Metal 052 A](https://ambientcg.com/view?id=Metal052A) — rails et détails métalliques.
 
-La musique utilisée est **« Powers Rising » de Mikael Hellman & Lennart 3000**, sous licence Creative Commons Attribution 4.0 (CC BY 4.0). Le crédit complet et les liens de licence figurent dans [ASSETS.md](ASSETS.md).
+Chaque stage a sa musique procédurale originale (tempo, tonalité, timbre et motif propres), avec fondu descendant puis montant lors du changement de niveau. L’ancien fichier « Powers Rising » reste documenté dans [ASSETS.md](ASSETS.md) mais n’est plus joué.
 
 ## Build et publication
 
