@@ -569,62 +569,56 @@ loadPBR('Concrete042D',roadPBR).then(()=>{road.material=roadPBR;});
 const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{materials.rail.map=metalPBR.map;materials.rail.normalMap=metalPBR.normalMap;materials.rail.roughnessMap=metalPBR.roughnessMap;materials.rail.needsUpdate=true;});
 
 // Lightweight WebAudio sound design: synthesized engine, jump, boost and collectible cues.
-let audioCtx=null, master=null, muted=false, engineOsc=null, engineGain=null, musicTrack=null, musicGain=null, musicTimer=null, musicStep=0, musicNextTime=0, musicLevel='azure', musicPlaying=false;
+let audioCtx=null, master=null, muted=false, engineOsc=null, engineGain=null, musicLevel='azure', musicPlaying=false, musicDeck=0, musicFadeTimer=null, musicToken=0;
+// Full-quality recorded soundtrack (320 kb/s stereo MP3, decoded as float32 by
+// the browser) — one Mikael Hellman track per stage, all CC BY 4.0, loudness
+// matched around -14.5 LUFS. No chiptune/procedural music anymore; WebAudio
+// below only handles engine and effects. `start` skips each track's quiet
+// intro so a race begins at full energy, and loops return to that point.
 const MUSIC={
- azure:{bpm:118,root:45,scale:[0,3,5,7,10],wave:'sawtooth',bass:'triangle',cutoff:2400,arp:[0,2,4,3,2,4,1,2],chords:[0,-4,3,-2]},
- neon:{bpm:128,root:41,scale:[0,2,3,7,8],wave:'square',bass:'sawtooth',cutoff:3400,arp:[4,3,2,4,1,2,3,0],chords:[0,3,-2,5]},
- frost:{bpm:96,root:50,scale:[0,2,4,7,9],wave:'sine',bass:'sine',cutoff:1800,arp:[0,4,2,4,3,2,1,2],chords:[0,5,3,7]},
- canyon:{bpm:108,root:43,scale:[0,3,5,6,10],wave:'sawtooth',bass:'triangle',cutoff:1500,arp:[0,1,3,2,4,3,1,0],chords:[0,-2,5,3]},
- emerald:{bpm:112,root:47,scale:[0,2,5,7,9],wave:'triangle',bass:'sine',cutoff:2200,arp:[2,4,3,2,1,3,4,2],chords:[0,3,7,5]}
+ azure:{title:'Powers Rising',file:'assets/audio/powers-rising.mp3',start:0},
+ neon:{title:'Synthwave Love',file:'assets/audio/synthwave-love.mp3',start:29},
+ frost:{title:'Vinterlands',file:'assets/audio/vinterlands.mp3',start:10},
+ canyon:{title:'Embers of Triumph',file:'assets/audio/embers-of-triumph.mp3',start:11},
+ emerald:{title:'Earth',file:'assets/audio/earth.mp3',start:22}
 };
-const midiHz=m=>440*Math.pow(2,(m-69)/12);
-function musicNote(freq,time,dur,type,vol,cutoff){
- const o=audioCtx.createOscillator(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();
- o.type=type;o.frequency.value=freq;f.type='lowpass';f.frequency.value=cutoff;
- g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(vol,time+.025);
- g.gain.exponentialRampToValueAtTime(.0001,time+dur);
- o.connect(f);f.connect(g);g.connect(musicGain);o.start(time);o.stop(time+dur+.03);
-}
-function scheduleMusic(){
- if(!audioCtx||!musicPlaying)return;
- const cfg=MUSIC[musicLevel]||MUSIC.azure,spb=60/cfg.bpm/2;
- while(musicNextTime<audioCtx.currentTime+.28){
-  const step=musicStep%32,bar=Math.floor(step/8),chord=cfg.chords[bar];
-  if(step%8===0){
-   musicNote(midiHz(cfg.root+chord-12),musicNextTime,spb*7.4,cfg.bass,.16,cfg.cutoff);
-   for(const n of [0,2,4])musicNote(midiHz(cfg.root+chord+cfg.scale[n]+12),musicNextTime,spb*7.8,'triangle',.028,cfg.cutoff);
-  }
-  if(step%2===0)musicNote(midiHz(cfg.root+chord-12+cfg.scale[step%5]),musicNextTime,spb*1.7,cfg.bass,.11,cfg.cutoff);
-  const arp=cfg.arp[step%8];
-  musicNote(midiHz(cfg.root+chord+24+cfg.scale[arp]),musicNextTime,spb*.92,cfg.wave,.045,cfg.cutoff);
-  if(step%8===4)musicNote(midiHz(cfg.root+chord+19),musicNextTime,spb*1.4,'sine',.035,cfg.cutoff);
-  musicStep++;musicNextTime+=spb;
- }
+const MUSIC_VOLUME=.82;
+const musicDecks=[new Audio(),new Audio()];
+for(const deck of musicDecks){deck.preload='auto';deck.volume=0;deck.addEventListener('ended',()=>{const cfg=MUSIC[deck.dataset.level];if(cfg&&musicPlaying&&musicDecks[musicDeck]===deck){deck.currentTime=cfg.start;deck.play().catch(()=>{});}});}
+function fadeDeck(deck,to,seconds,done){
+ const from=deck.volume,t0=performance.now(),step=()=>{
+  const k=Math.min(1,(performance.now()-t0)/(seconds*1000));
+  deck.volume=Math.max(0,Math.min(1,from+(to-from)*(k*k*(3-2*k))));
+  if(k<1)deck._fade=requestAnimationFrame(step);else if(done)done();
+ };
+ cancelAnimationFrame(deck._fade);step();
 }
 function startMusic(level=selectedLevel){
- audioInit();if(!audioCtx)return;audioCtx.resume();
- const target=MUSIC[level]?level:'azure';
- if(musicPlaying&&musicLevel===target)return;
- const now=audioCtx.currentTime;
- musicGain.gain.cancelScheduledValues(now);
- musicGain.gain.setValueAtTime(Math.max(.0001,musicGain.gain.value),now);
- musicGain.gain.exponentialRampToValueAtTime(.0001,now+.85);
- setTimeout(()=>{
-  musicLevel=target;musicStep=0;musicNextTime=audioCtx.currentTime+.06;musicPlaying=true;
-  const t=audioCtx.currentTime;musicGain.gain.cancelScheduledValues(t);
-  musicGain.gain.setValueAtTime(.0001,t);musicGain.gain.exponentialRampToValueAtTime(muted?0:.9,t+1.15);
- },musicPlaying?880:0);
- musicPlaying=true;
- if(!musicTimer)musicTimer=setInterval(scheduleMusic,90);
- scheduleMusic();
+ const target=MUSIC[level]?level:'azure',cfg=MUSIC[target];
+ if(musicPlaying&&musicLevel===target&&!musicDecks[musicDeck].paused)return;
+ const token=++musicToken,previous=musicDecks[musicDeck],wasPlaying=musicPlaying&&!previous.paused;
+ musicLevel=target;musicPlaying=true;
+ const begin=()=>{
+  if(token!==musicToken||!musicPlaying)return;
+  musicDeck=1-musicDeck;const deck=musicDecks[musicDeck];
+  cancelAnimationFrame(deck._fade);
+  if(deck.dataset.level!==target){deck.src=cfg.file;deck.dataset.level=target;}
+  const seek=()=>{try{if(deck.currentTime<cfg.start||deck.currentTime>deck.duration-2)deck.currentTime=cfg.start;}catch(e){}};
+  if(deck.readyState>=1)seek();else deck.addEventListener('loadedmetadata',seek,{once:true});
+  deck.volume=0;
+  deck.play().then(()=>{if(token===musicToken&&musicPlaying)fadeDeck(deck,muted?0:MUSIC_VOLUME,1.15);}).catch(()=>{});
+  // Preload the next campaign stage so its crossfade starts instantly.
+  const order=Object.keys(MUSIC),next=MUSIC[order[order.indexOf(target)+1]];
+  if(next&&previous.dataset.level!==order[order.indexOf(target)+1]){previous.src=next.file;previous.dataset.level=order[order.indexOf(target)+1];previous.load();}
+ };
+ if(wasPlaying){fadeDeck(previous,0,.85,()=>previous.pause());musicFadeTimer=setTimeout(begin,880);}
+ else begin();
 }
 function stopMusic(fade=.45){
- if(!audioCtx||!musicGain)return;musicPlaying=false;
- const now=audioCtx.currentTime;musicGain.gain.cancelScheduledValues(now);
- musicGain.gain.setValueAtTime(Math.max(.0001,musicGain.gain.value),now);
- musicGain.gain.exponentialRampToValueAtTime(.0001,now+fade);
+ musicPlaying=false;musicToken++;clearTimeout(musicFadeTimer);
+ for(const deck of musicDecks)if(!deck.paused)fadeDeck(deck,0,fade,()=>deck.pause());
 }
-function audioInit(){if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);musicGain=audioCtx.createGain();musicGain.gain.value=.0001;musicGain.connect(master);const noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const noiseData=noiseBuffer.getChannelData(0);for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;const sea=audioCtx.createBufferSource();sea.buffer=noiseBuffer;sea.loop=true;const seaFilter=audioCtx.createBiquadFilter();seaFilter.type='lowpass';seaFilter.frequency.value=620;const seaGain=audioCtx.createGain();seaGain.gain.value=.035;sea.connect(seaFilter);seaFilter.connect(seaGain);seaGain.connect(master);sea.start();engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
+function audioInit(){if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);const noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const noiseData=noiseBuffer.getChannelData(0);for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;const sea=audioCtx.createBufferSource();sea.buffer=noiseBuffer;sea.loop=true;const seaFilter=audioCtx.createBiquadFilter();seaFilter.type='lowpass';seaFilter.frequency.value=620;const seaGain=audioCtx.createGain();seaGain.gain.value=.035;sea.connect(seaFilter);seaFilter.connect(seaGain);seaGain.connect(master);sea.start();engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
 function tone(freq,duration=.12,type='sine',volume=.16,slide=0){if(!audioCtx||muted)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),audioCtx.currentTime+duration);g.gain.setValueAtTime(volume,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+duration);}
 function sound(name){
  if(!audioCtx||muted)return;
@@ -966,4 +960,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.2.1 · BORDS · DÉCOR · MUSIQUES · CASCADES · READY';
+ui.loading.textContent='V0.2.2 · BANDE-SON 320 KB/S · POWERS RISING + 4 PISTES · READY';
