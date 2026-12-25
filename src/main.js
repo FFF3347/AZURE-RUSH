@@ -568,13 +568,13 @@ loadPBR('Rock054',rockPBR);
 loadPBR('Concrete042D',roadPBR).then(()=>{road.material=roadPBR;});
 const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{materials.rail.map=metalPBR.map;materials.rail.normalMap=metalPBR.normalMap;materials.rail.roughnessMap=metalPBR.roughnessMap;materials.rail.needsUpdate=true;});
 
-// Lightweight WebAudio sound design: synthesized engine, jump, boost and collectible cues.
-let audioCtx=null, master=null, muted=false, engineOsc=null, engineGain=null, musicLevel='azure', musicPlaying=false, musicDeck=0, musicFadeTimer=null, musicToken=0;
-// Full-quality recorded soundtrack (320 kb/s stereo MP3, decoded as float32 by
-// the browser) — one Mikael Hellman track per stage, all CC BY 4.0, loudness
-// matched around -14.5 LUFS. No chiptune/procedural music anymore; WebAudio
-// below only handles engine and effects. `start` skips each track's quiet
-// intro so a race begins at full energy, and loops return to that point.
+// WebAudio sound design. Music decks are routed through WebAudio gain
+// nodes: iOS Safari ignores HTMLAudioElement.volume, so the v0.2.2
+// volume-based fades were inaudible on iPhone. Gain ramps are audible
+// everywhere and give a true overlapping crossfade between stages.
+let audioCtx=null, master=null, musicBus=null, muted=false;
+let engineOsc=null, engineSub=null, engineGain=null, windGain=null, windFilter=null, noiseBuffer=null;
+let musicLevel='azure', musicPlaying=false, musicDeck=0, musicToken=0;
 const MUSIC={
  azure:{title:'Powers Rising',file:'assets/audio/powers-rising.mp3',start:0},
  neon:{title:'Synthwave Love',file:'assets/audio/synthwave-love.mp3',start:29},
@@ -582,63 +582,157 @@ const MUSIC={
  canyon:{title:'Embers of Triumph',file:'assets/audio/embers-of-triumph.mp3',start:11},
  emerald:{title:'Earth',file:'assets/audio/earth.mp3',start:22}
 };
-const MUSIC_VOLUME=.82;
+const MUSIC_VOLUME=.78, MUSIC_FADE_IN=1.8, MUSIC_FADE_OUT=1.4;
 const musicDecks=[new Audio(),new Audio()];
-for(const deck of musicDecks){deck.preload='auto';deck.volume=0;deck.addEventListener('ended',()=>{const cfg=MUSIC[deck.dataset.level];if(cfg&&musicPlaying&&musicDecks[musicDeck]===deck){deck.currentTime=cfg.start;deck.play().catch(()=>{});}});}
-function fadeDeck(deck,to,seconds,done){
- const from=deck.volume,t0=performance.now(),step=()=>{
-  const k=Math.min(1,(performance.now()-t0)/(seconds*1000));
-  deck.volume=Math.max(0,Math.min(1,from+(to-from)*(k*k*(3-2*k))));
-  if(k<1)deck._fade=requestAnimationFrame(step);else if(done)done();
- };
- cancelAnimationFrame(deck._fade);step();
-}
-function startMusic(level=selectedLevel){
- const target=MUSIC[level]?level:'azure',cfg=MUSIC[target];
- if(musicPlaying&&musicLevel===target&&!musicDecks[musicDeck].paused)return;
- const token=++musicToken,previous=musicDecks[musicDeck],wasPlaying=musicPlaying&&!previous.paused;
- musicLevel=target;musicPlaying=true;
- const begin=()=>{
-  if(token!==musicToken||!musicPlaying)return;
-  musicDeck=1-musicDeck;const deck=musicDecks[musicDeck];
-  cancelAnimationFrame(deck._fade);
-  if(deck.dataset.level!==target){deck.src=cfg.file;deck.dataset.level=target;}
-  const seek=()=>{try{if(deck.currentTime<cfg.start||deck.currentTime>deck.duration-2)deck.currentTime=cfg.start;}catch(e){}};
-  if(deck.readyState>=1)seek();else deck.addEventListener('loadedmetadata',seek,{once:true});
-  deck.volume=0;
-  deck.play().then(()=>{if(token===musicToken&&musicPlaying)fadeDeck(deck,muted?0:MUSIC_VOLUME,1.15);}).catch(()=>{});
-  // Preload the next campaign stage so its crossfade starts instantly.
-  const order=Object.keys(MUSIC),next=MUSIC[order[order.indexOf(target)+1]];
-  if(next&&previous.dataset.level!==order[order.indexOf(target)+1]){previous.src=next.file;previous.dataset.level=order[order.indexOf(target)+1];previous.load();}
- };
- if(wasPlaying){fadeDeck(previous,0,.85,()=>previous.pause());musicFadeTimer=setTimeout(begin,880);}
- else begin();
-}
-function stopMusic(fade=.45){
- musicPlaying=false;musicToken++;clearTimeout(musicFadeTimer);
- for(const deck of musicDecks)if(!deck.paused)fadeDeck(deck,0,fade,()=>deck.pause());
-}
-function audioInit(){if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=muted?0:.32;master.connect(audioCtx.destination);const noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const noiseData=noiseBuffer.getChannelData(0);for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;const sea=audioCtx.createBufferSource();sea.buffer=noiseBuffer;sea.loop=true;const seaFilter=audioCtx.createBiquadFilter();seaFilter.type='lowpass';seaFilter.frequency.value=620;const seaGain=audioCtx.createGain();seaGain.gain.value=.035;sea.connect(seaFilter);seaFilter.connect(seaGain);seaGain.connect(master);sea.start();engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';engineGain=audioCtx.createGain();engineGain.gain.value=.0001;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=480;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(master);engineOsc.start();}
-function tone(freq,duration=.12,type='sine',volume=.16,slide=0){if(!audioCtx||muted)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),audioCtx.currentTime+duration);g.gain.setValueAtTime(volume,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+duration);}
-function sound(name){
- if(!audioCtx||muted)return;
- if(name==='ring'){tone(880,.09,'sine',.11,500);setTimeout(()=>tone(1320,.08,'sine',.07),45);}
- if(name==='jump')tone(260,.22,'triangle',.17,520);
- if(name==='boost')tone(110,.38,'sawtooth',.16,760);
- if(name==='trick'){tone(620,.12,'triangle',.12,560);setTimeout(()=>tone(980,.14,'sine',.09,300),70);}
- if(name==='power')tone(420,.18,'sine',.14,720);
- if(name==='hit')tone(180,.2,'square',.12,-90);
- if(name==='firework'){
-  tone(92,.48,'sine',.25,-58);tone(540,.16,'triangle',.13,-390);
-  const length=Math.floor(audioCtx.sampleRate*.24),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);
-  for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
-  const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
-  src.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(1900,audioCtx.currentTime);filter.frequency.exponentialRampToValueAtTime(260,audioCtx.currentTime+.22);
-  gain.gain.setValueAtTime(.22,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.24);
-  src.connect(filter);filter.connect(gain);gain.connect(master);src.start();src.stop(audioCtx.currentTime+.25);
+const deckGains=[null,null];
+for(const deck of musicDecks){deck.preload='auto';deck.volume=1;deck.addEventListener('ended',()=>{const cfg=MUSIC[deck.dataset.level];if(cfg&&musicPlaying&&musicDecks[musicDeck]===deck){deck.currentTime=cfg.start;deck.play().catch(()=>{});}});}
+function rampDeckGain(index,to,seconds){
+ const gain=deckGains[index];
+ if(gain&&audioCtx){
+  const now=audioCtx.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(gain.gain.value,now);
+  gain.gain.linearRampToValueAtTime(to,now+Math.max(.05,seconds));
+ }else{
+  // Fallback only if the WebAudio graph could not be built.
+  const deck=musicDecks[index],from=deck.volume,t0=performance.now();
+  const step=()=>{const k=Math.min(1,(performance.now()-t0)/(seconds*1000));deck.volume=Math.max(0,Math.min(1,from+(to-from)*(k*k*(3-2*k))));if(k<1)deck._fade=requestAnimationFrame(step);};
+  cancelAnimationFrame(deck._fade);step();
  }
 }
-function engineUpdate(speed){if(engineGain&&audioCtx){engineGain.gain.setTargetAtTime(.018+speed/70*.07,audioCtx.currentTime,.12);engineOsc.frequency.setTargetAtTime(48+speed*2.4,audioCtx.currentTime,.08);}}
+function fadeDeck(index,to,seconds,done){
+ rampDeckGain(index,to,seconds);
+ clearTimeout(musicDecks[index]._timer);
+ if(done)musicDecks[index]._timer=setTimeout(done,seconds*1000+60);
+}
+function preloadNextStage(idleIndex,currentTarget){
+ const order=Object.keys(MUSIC),nextLevel=order[order.indexOf(currentTarget)+1];
+ if(!nextLevel)return;
+ const idle=musicDecks[idleIndex];
+ if(idle.dataset.level===nextLevel)return;
+ clearTimeout(idle._timer);
+ idle.src=MUSIC[nextLevel].file;idle.dataset.level=nextLevel;idle.load();
+ if(deckGains[idleIndex]&&audioCtx){deckGains[idleIndex].gain.cancelScheduledValues(audioCtx.currentTime);deckGains[idleIndex].gain.setValueAtTime(0,audioCtx.currentTime);}
+}
+function startMusic(level=selectedLevel,fadeIn=MUSIC_FADE_IN){
+ const target=MUSIC[level]?level:'azure',cfg=MUSIC[target];
+ audioInit();audioCtx?.resume();
+ const oldIndex=musicDeck,oldDeck=musicDecks[oldIndex];
+ if(musicPlaying&&musicLevel===target&&!oldDeck.paused){rampDeckGain(oldIndex,muted?0:MUSIC_VOLUME,.6);return;}
+ musicToken++;
+ const oldWasPlaying=!oldDeck.paused;
+ let newIndex=musicDecks.findIndex(d=>d.dataset.level===target);
+ if(newIndex<0)newIndex=1-oldIndex;
+ const deck=musicDecks[newIndex];
+ clearTimeout(deck._timer);cancelAnimationFrame(deck._fade);
+ if(deck.dataset.level!==target){deck.src=cfg.file;deck.dataset.level=target;deck.load();}
+ const seek=()=>{try{if(deck.currentTime<cfg.start||(deck.duration&&deck.currentTime>deck.duration-2))deck.currentTime=cfg.start;}catch(e){}};
+ if(deck.readyState>=1)seek();else deck.addEventListener('loadedmetadata',seek,{once:true});
+ // Start from silence, then a long, clearly audible fade-in.
+ if(deckGains[newIndex]&&audioCtx){deckGains[newIndex].gain.cancelScheduledValues(audioCtx.currentTime);deckGains[newIndex].gain.setValueAtTime(0,audioCtx.currentTime);}
+ else deck.volume=0;
+ musicDeck=newIndex;musicLevel=target;musicPlaying=true;
+ deck.play().then(()=>{if(musicPlaying&&musicDeck===newIndex)rampDeckGain(newIndex,muted?0:MUSIC_VOLUME,fadeIn);}).catch(()=>{});
+ if(oldIndex!==newIndex&&oldWasPlaying){
+  // True crossfade: the previous stage fades out under the new one.
+  fadeDeck(oldIndex,0,MUSIC_FADE_OUT,()=>{oldDeck.pause();preloadNextStage(oldIndex,target);});
+ }else if(oldIndex!==newIndex){
+  preloadNextStage(oldIndex,target);
+ }
+}
+function stopMusic(fade=1.2){
+ musicPlaying=false;musicToken++;
+ musicDecks.forEach((deck,index)=>{if(!deck.paused)fadeDeck(index,0,fade,()=>deck.pause());});
+}
+function audioInit(){
+ if(audioCtx)return;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ audioCtx=new AC();
+ const compressor=audioCtx.createDynamicsCompressor();
+ compressor.threshold.value=-18;compressor.ratio.value=6;compressor.connect(audioCtx.destination);
+ master=audioCtx.createGain();master.gain.value=muted?0:.9;master.connect(compressor);
+ musicBus=audioCtx.createGain();musicBus.gain.value=1;musicBus.connect(compressor);
+ // Route both music decks through gain nodes (see header comment).
+ musicDecks.forEach((deck,index)=>{
+  try{
+   const source=audioCtx.createMediaElementSource(deck);
+   deckGains[index]=audioCtx.createGain();deckGains[index].gain.value=0;
+   source.connect(deckGains[index]);deckGains[index].connect(musicBus);
+  }catch(e){deckGains[index]=null;}
+ });
+ noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);
+ const noiseData=noiseBuffer.getChannelData(0);
+ for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;
+ // Wind / sea air: continuous, level follows speed in engineUpdate.
+ const wind=audioCtx.createBufferSource();wind.buffer=noiseBuffer;wind.loop=true;
+ windFilter=audioCtx.createBiquadFilter();windFilter.type='bandpass';windFilter.frequency.value=520;windFilter.Q.value=.6;
+ windGain=audioCtx.createGain();windGain.gain.value=0;
+ wind.connect(windFilter);windFilter.connect(windGain);windGain.connect(master);wind.start();
+ // Engine: sawtooth + sub sine through a soft lowpass, discreet level.
+ engineOsc=audioCtx.createOscillator();engineOsc.type='sawtooth';
+ engineSub=audioCtx.createOscillator();engineSub.type='sine';
+ engineGain=audioCtx.createGain();engineGain.gain.value=.0001;
+ const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=540;
+ engineOsc.connect(filter);engineSub.connect(filter);filter.connect(engineGain);engineGain.connect(master);
+ engineOsc.start();engineSub.start();
+}
+// iOS unlock: create/resume the context on the first real gesture.
+for(const eventName of ['pointerdown','touchend','keydown']){
+ addEventListener(eventName,()=>{audioInit();if(audioCtx&&audioCtx.state!=='running')audioCtx.resume();},{capture:true,passive:true});
+}
+function tone(freq,duration=.12,type='sine',volume=.14,slide=0,delay=0){
+ if(!audioCtx||muted)return;
+ const t0=audioCtx.currentTime+delay,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,t0);
+ if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t0+duration);
+ g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(volume,t0+.012);
+ g.gain.exponentialRampToValueAtTime(.001,t0+duration);
+ o.connect(g);g.connect(master);o.start(t0);o.stop(t0+duration+.02);
+}
+function noiseBurst(duration,type,f0,f1,volume,delay=0){
+ if(!audioCtx||muted||!noiseBuffer)return;
+ const t0=audioCtx.currentTime+delay,src=audioCtx.createBufferSource();
+ src.buffer=noiseBuffer;src.loop=true;
+ const filter=audioCtx.createBiquadFilter();filter.type=type;filter.Q.value=.8;
+ filter.frequency.setValueAtTime(f0,t0);
+ filter.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t0+duration);
+ const gain=audioCtx.createGain();
+ gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(volume,t0+.03);
+ gain.gain.exponentialRampToValueAtTime(.001,t0+duration);
+ src.connect(filter);filter.connect(gain);gain.connect(master);
+ src.start(t0);src.stop(t0+duration+.02);
+}
+// Discreet SFX, audible under the soundtrack without covering it.
+function sound(name){
+ if(!audioCtx||muted)return;
+ if(audioCtx.state!=='running')audioCtx.resume();
+ if(name==='ui')tone(740,.05,'sine',.045,-120);
+ if(name==='ring'){tone(988,.1,'sine',.13,420);tone(1568,.12,'sine',.08,0,.05);}
+ if(name==='jump'){tone(300,.2,'triangle',.13,460);noiseBurst(.28,'bandpass',500,1500,.045);}
+ if(name==='ramp'){tone(280,.3,'sine',.16,640);noiseBurst(.4,'bandpass',420,1900,.06);}
+ if(name==='land'){tone(120,.14,'sine',.1,-55);noiseBurst(.12,'lowpass',700,220,.05);}
+ if(name==='boost'){noiseBurst(.5,'bandpass',380,2600,.13);tone(130,.42,'sawtooth',.05,620);}
+ if(name==='trick'){tone(660,.12,'triangle',.1,520);tone(1046,.14,'sine',.08,260,.07);}
+ if(name==='power'){[523,784,1046].forEach((f,i)=>tone(f,.16,'sine',.09,0,i*.07));}
+ if(name==='hit'){tone(150,.22,'sine',.2,-85);noiseBurst(.2,'lowpass',1600,240,.11);}
+ if(name==='finish'){[523,659,784,1046].forEach((f,i)=>tone(f,.34,'triangle',.11,0,i*.11));}
+ if(name==='firework'){
+  tone(92,.48,'sine',.2,-58);tone(540,.16,'triangle',.1,-390);
+  noiseBurst(.3,'lowpass',1900,260,.14);
+ }
+}
+function engineUpdate(speed,boosting=false){
+ if(!audioCtx||!engineGain)return;
+ const now=audioCtx.currentTime,ratio=Math.min(1,speed/70);
+ engineGain.gain.setTargetAtTime(speed>1?.022+ratio*.05:.0001,now,.12);
+ engineOsc.frequency.setTargetAtTime(52+speed*2.6,now,.08);
+ engineSub.frequency.setTargetAtTime(26+speed*1.3,now,.08);
+ if(windGain){
+  windGain.gain.setTargetAtTime(speed>1?.008+ratio*ratio*.07+(boosting?.035:0):0,now,.18);
+  windFilter.frequency.setTargetAtTime(420+speed*14+(boosting?500:0),now,.18);
+ }
+}
 
 
 /* Grand finale: GPU-friendly additive fireworks, triggered once at the finish. */
@@ -766,12 +860,13 @@ addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gam
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
 function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.visualJump=0;st.visualRoll=0;st.visualPitch=0;st.visualLean=0;st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(!muted)startMusic(selectedLevel);showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
-function pause(){if(state.mode==='playing'){state.mode='paused';stopMusic(.25);ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)startMusic(selectedLevel);ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');}}
-function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.35);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
+function pause(){if(state.mode==='playing'){state.mode='paused';stopMusic(.35);engineUpdate(0);ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)startMusic(selectedLevel,.7);ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');}}
+function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.hasAttribute('data-control')&&b.id!=='sound-toggle'&&b.id!=='analog-stick'){audioInit();sound('ui');}});
 $('pause-game').addEventListener('click',pause);ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('pause-main-menu').addEventListener('click',returnToMainMenu);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
 $('next-level').addEventListener('click',()=>{const next=CAMPAIGN[CAMPAIGN.indexOf(selectedLevel)+1];if(next){applyLevel(next);reset(gameMode);}else returnToMainMenu();});
 $('finish-menu').addEventListener('click',returnToMainMenu);
-ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.32,audioCtx.currentTime,.05);if(muted)stopMusic(.2);else if(state.mode==='playing')startMusic(selectedLevel);});
+ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.9,audioCtx.currentTime,.05);if(muted)stopMusic(.3);else if(state.mode==='playing')startMusic(selectedLevel,.7);});
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'){pause();return;}if(e.key==='Enter'&&state.mode==='intro'){reset('solo');return;}if(gameMode==='duo'&&state.mode==='playing'){if(e.key==='a'||e.key==='A')keys.left=true;if(e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift')keys.boost=true;if(e.key==='w'||e.key==='W')keys.jump=true;if(e.key==='ArrowLeft')keys2.left=true;if(e.key==='ArrowRight')keys2.right=true;if(e.key==='Enter')keys2.boost=true;if(e.key==='ArrowUp')keys2.jump=true;}else{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=true;if(e.key===' '&&state.mode==='playing')keys.jump=true;}});
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;if(e.key===' '||e.key==='w'||e.key==='W')keys.jump=false;if(e.key==='ArrowLeft')keys2.left=false;if(e.key==='ArrowRight')keys2.right=false;if(e.key==='Enter')keys2.boost=false;if(e.key==='ArrowUp')keys2.jump=false;});
 document.querySelectorAll('[data-control]').forEach(btn=>{const c=btn.dataset.control;const down=e=>{e.preventDefault();if(c==='jump'){if(state.mode==='playing'&&state.jump<=.02){state.jumpV=12.8;sound('jump');}}else keys[c]=true;};const up=e=>{e.preventDefault();if(c!=='jump')keys[c]=false;};btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);});
@@ -854,10 +949,10 @@ function advanceRacer(st,k,dt){
  const wasAirborne=st.jump>.05;st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
  if(k.jump&&!st.jumpLatch&&st.jump<=.02){st.jumpV=12.8;st.jump=.01;sound('jump');}
  if(st.jump>.25){st.airTime+=dt;if((k.left||k.right)&&st.trickCooldown<=0){st.trickSpin+=(k.left?-1:1)*Math.PI*1.5;st.trickValue+=150;st.trickCooldown=.42;showToast('FIGURE AÉRIENNE +150');sound('trick');}}
- if(wasAirborne&&st.jump<=.02){if(st.trickValue){const award=st.trickValue+Math.round(st.airTime*120);st.score+=award;st.combo++;showToast('ATTERRISSAGE PARFAIT · +'+award);sound('trick');}st.airTime=0;st.trickSpin=0;st.trickValue=0;}
+ if(wasAirborne&&st.jump<=.02){if(st.airTime>.25)sound('land');if(st.trickValue){const award=st.trickValue+Math.round(st.airTime*120);st.score+=award;st.combo++;showToast('ATTERRISSAGE PARFAIT · +'+award);sound('trick');}st.airTime=0;st.trickSpin=0;st.trickValue=0;}
  st.jumpLatch=!!k.jump;st.score+=Math.round(st.speed*dt*2);
  if(!st.finishAnnounced&&st.prevU<.95&&st.u>=.95){st.finishAnnounced=true;showToast('DERNIER SPRINT · ARRIVÉE EN VUE');}
- if(st.prevU<FINISH_U&&st.u>=FINISH_U){st.finished=true;st.score+=500;showToast('🏁 ARRIVÉE · +500');sound('power');}
+ if(st.prevU<FINISH_U&&st.u>=FINISH_U){st.finished=true;st.score+=500;showToast('🏁 ARRIVÉE · +500');sound('finish');}
 }
 function resolvePipCollision(dt){
  state.collisionCooldown=Math.max(0,state.collisionCooldown-dt);state2.collisionCooldown=Math.max(0,state2.collisionCooldown-dt);
@@ -897,14 +992,14 @@ function update(dt,time){
   // Swept crossing (prevU -> u) so a frame can never jump over the ramp,
   // and lateral tolerance matching the ramp's full visual width: driving
   // over any part of the 11.45-wide ramp launches, as it looks like it should.
-  for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(st.prevU<r.u&&st.u>=r.u&&Math.abs(r.lane-st.lateral)<5.5&&st.jump<2.2){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,Math.min(18,15+st.speed*.045));st.jump=Math.max(st.jump,.04);st.score+=75;showToast('TREMPLIN · FIGURE +75');sound('jump');}}}
+  for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(st.prevU<r.u&&st.u>=r.u&&Math.abs(r.lane-st.lateral)<5.5&&st.jump<2.2){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,Math.min(18,15+st.speed*.045));st.jump=Math.max(st.jump,.04);st.score+=75;showToast('TREMPLIN · FIGURE +75');sound('ramp');}}}
   state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);state.tumble=Math.max(0,state.tumble-dt);state2.tumble=Math.max(0,state2.tumble-dt);
   if(state.finished&&(gameMode==='solo'||state2.finished)){
    if(finishCelebration.timer<0){finishCelebration.timer=1.5;launchFireworks();}
    else if(!finishCelebration.shown){
     finishCelebration.timer-=dt;
     if(finishCelebration.timer<=0){
-     finishCelebration.shown=true;state.mode='finished';stopMusic(.8);ui.finish.classList.remove('hidden');
+     finishCelebration.shown=true;state.mode='finished';stopMusic(1.6);engineUpdate(0);ui.finish.classList.remove('hidden');
      const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';
      const stageIndex=CAMPAIGN.indexOf(selectedLevel),nextLevel=CAMPAIGN[stageIndex+1]||null;
      try{const done=Number(localStorage.getItem('azure-rush-campaign'))||0;if(stageIndex+1>done)localStorage.setItem('azure-rush-campaign',String(stageIndex+1));}catch(e){}
@@ -921,7 +1016,7 @@ function update(dt,time){
    }
   }
   if(gameMode==='duo'&&state2.finished&&state.finished){} 
-  engineUpdate(Math.max(state.speed,state2.speed));
+  engineUpdate(Math.max(state.speed,state2.speed),boostEffectIntensity>0);
  }
  const f=poseRacer(state,vehicleFor(0),camera,dt,time,0);
  updateBoostStreaks(dt);
@@ -960,4 +1055,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.2.2 · BANDE-SON 320 KB/S · POWERS RISING + 4 PISTES · READY';
+ui.loading.textContent='V0.2.3 · FONDUS AUDIBLES · BRUITAGES DISCRETS · READY';
