@@ -9,12 +9,14 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 ## Fonctionnalités
 
 - Course 3D temps réel avec Three.js, tracé allongé de 200 % (+200 %, soit environ trois fois la distance initiale), quatre loopings verticaux, virages amples, obstacles, anneaux et boosts.
-- **12 tremplins pleine largeur** : rampes de 11,45 unités sur une piste de 11,6 unités, elles déclenchent une impulsion de saut au passage, avec figures aériennes et bonus de réception.
+- **12 tremplins pleine largeur** : rampes de 11,45 unités sur une piste de 11,6 unités, elles déclenchent une impulsion de saut au passage sur toute leur largeur visible (détection balayée, impossible à traverser sans sauter), avec figures aériennes et bonus de réception.
 - **Obstacles rocheux** : 54 amas de pierres irrégulières remplacent les anciens blocs rouges ; leur taille a été augmentée de 55 % pour une meilleure lisibilité en course.
 - **3 pouvoirs temporaires** : bouclier anti-collision, aimant à rings et turbo.
 - **3 modes** : Classique, Time Attack et Ring Hunt (objectif 25 rings), avec meilleur chrono mémorisé par niveau et mode.
 - **Ghost racer** : fantôme de la meilleure course personnelle, enregistré localement par circuit et véhicule puis rejoué lors de la tentative suivante.
 - **Décors dédiés** : skyline néon, cristaux de glace, arches du canyon et ruines de jungle selon le niveau.
+- **Arrivée et campagne** : portique d'arrivée à damier, ligne d'arrivée, décélération en roue libre après le franchissement, feux d'artifice, écran de résultats (rang S/A/B/C, chrono, rings, score) et enchaînement des 5 stages dans l'ordre Azure Coast → Neon Bay → Frostline → Red Canyon → Emerald Ruins, progression mémorisée localement.
+- **Turbos en double chevron** jaune pulsé, lisibles de loin, remplaçant l'ancien rectangle lumineux.
 - Grand final avec feux d'artifice au premier plan et explosions sonores WebAudio.
 - **5 ambiances** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Il s'agit actuellement de variantes d'ambiance visuelle, pas encore de cinq tracés indépendants.
 - **Garage à 4 véhicules** : Pip, TOY RACER, NEON GT et FROST BUGGY.

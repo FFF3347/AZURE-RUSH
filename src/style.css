@@ -114,3 +114,5 @@
 @media(max-width:700px){.pause-game-btn{padding:8px 9px;font-size:9px}.topbar{align-items:flex-start}.hud{flex-wrap:wrap;justify-content:flex-end;max-width:76%}}
 
 .music-credit{font-size:9px;letter-spacing:1px;color:#c5e9efb3;margin-top:10px}
+
+.campaign-progress{font-size:10px!important;letter-spacing:2px;font-weight:800;color:#8fffe4!important;margin:-12px 0 22px!important}

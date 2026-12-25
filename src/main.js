@@ -98,7 +98,21 @@ const routeX=z=>{const f=Math.abs(z)/Math.abs(COURSE_END);return Math.sin(f*12.5
 const routeY=z=>{const f=Math.abs(z)/Math.abs(COURSE_END);return 4+Math.sin(f*17.5)*3.4+Math.sin(f*6.2)*2.4;};
 const trackPoints=[];
 for(let z=0;z>=-145;z-=8)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
-const loopSpecs=[-169,-2200,-4400,-6600].map((z,i)=>({x:routeX(z),z,y:27+(i%2)*1.5,r:23}));
+// Loop bottom sits exactly on the route height at its z: a fixed centre
+// height left loops 2-4 starting 2-4 units above the road (visible step).
+const loopSpecs=[-169,-2200,-4400,-6600].map(z=>({x:routeX(z),z,y:routeY(z)+23,r:23}));
+const smooth01=q=>{q=clamp(q,0,1);return q*q*(3-2*q);};
+// Approach points blend from the wandering route into the loop entry
+// (position and flat tangent) over the last 120 units, so there is no
+// kink where the dense loop samples take over from the 10-unit route steps.
+function loopApproachPoint(loop,z){
+ const blend=smooth01((120-(z-loop.z))/120);
+ return new THREE.Vector3(
+  THREE.MathUtils.lerp(routeX(z),loop.x,blend),
+  THREE.MathUtils.lerp(routeY(z),loop.y-loop.r,blend),
+  z
+ );
+}
 const LOOP_EXIT_LATERAL=22;
 function appendLoop(loop){
  // A vertical loop with a lateral (X) exit offset. Keeping forward progress
@@ -109,20 +123,24 @@ function appendLoop(loop){
  }
 }
 function appendLoopExit(loop){
- // Blend the offset exit back into the normal route over a broad, smooth lead-out.
+ // Blend the offset exit back into the normal route over a broad, smooth
+ // lead-out (smoothstep, so the tangent is flat at both ends of the blend).
  const exitX=loop.x+LOOP_EXIT_LATERAL,exitY=loop.y-loop.r;
- for(let k=1;k<=10;k++){
-  const q=k/10,z=loop.z-80*q;
+ for(let k=1;k<=16;k++){
+  const q=k/16,z=loop.z-80*q,blend=smooth01(q);
   trackPoints.push(new THREE.Vector3(
-   THREE.MathUtils.lerp(exitX,routeX(z),q),
-   THREE.MathUtils.lerp(exitY,routeY(z),q),
+   THREE.MathUtils.lerp(exitX,routeX(z),blend),
+   THREE.MathUtils.lerp(exitY,routeY(z),blend),
    z
   ));
  }
 }
 let previousZ=-145;
 for(const loop of loopSpecs){
- for(let z=previousZ-10;z>loop.z;z-=10)trackPoints.push(new THREE.Vector3(routeX(z),routeY(z),z));
+ let lastApproachZ=previousZ;
+ for(let z=previousZ-10;z>loop.z;z-=10){trackPoints.push(loopApproachPoint(loop,z));lastApproachZ=z;}
+ // Denser samples near the entry match the loop's own sample spacing.
+ for(const d of [48,32,20,12,6])if(lastApproachZ>loop.z+d)trackPoints.push(loopApproachPoint(loop,loop.z+d));
  appendLoop(loop);
  appendLoopExit(loop);
  previousZ=loop.z-80;
@@ -414,7 +432,20 @@ for(let i=0;i<34;i++){
  obstacles.push({mesh:cluster,u,lane,hit:false,hit1:false,hit2:false});
 }
 const boosts=[];
-for(let i=0;i<24;i++){const u=.035+i*.039;if(isLoopZone(u))continue;const pad=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,3.8),new THREE.MeshStandardMaterial({color:0x35ffe0,emissive:0x0bb9b0,emissiveIntensity:2.4,metalness:.2,roughness:.3}));pad.position.copy(placeOnTrack(u,0,.2));pad.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),at(u).n);scene.add(pad);boosts.push({mesh:pad,u,used:false,used1:false,used2:false});}
+// Double-chevron turbo pads: two forward-pointing chevrons read instantly
+// as "accelerate", unlike the old plain glowing rectangle.
+const chevronShape=new THREE.Shape();
+chevronShape.moveTo(0,1.05);chevronShape.lineTo(1.85,-.55);chevronShape.lineTo(1.85,-1.25);chevronShape.lineTo(0,-.35);chevronShape.lineTo(-1.85,-1.25);chevronShape.lineTo(-1.85,-.55);chevronShape.closePath();
+const chevronGeo=new THREE.ExtrudeGeometry(chevronShape,{depth:.16,bevelEnabled:false});
+chevronGeo.rotateX(-Math.PI/2); // shape +Y becomes forward (-Z), extrusion becomes up
+const chevronMat=new THREE.MeshStandardMaterial({color:0xffd34e,emissive:0xcc7a00,emissiveIntensity:2.1,metalness:.25,roughness:.3});
+function makeChevronPad(scale=1){
+ const pad=new THREE.Group();
+ for(const dz of[-1.05,.95]){const c=new THREE.Mesh(chevronGeo,chevronMat);c.position.z=dz;pad.add(c);}
+ pad.scale.setScalar(scale);
+ return pad;
+}
+for(let i=0;i<24;i++){const u=.035+i*.039;if(isLoopZone(u))continue;const pad=makeChevronPad();const f=at(u);pad.position.copy(placeOnTrack(u,0,.16));pad.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));scene.add(pad);boosts.push({mesh:pad,u,used:false,used1:false,used2:false});}
 // Track-aligned launch ramps: each gives a real upward impulse when crossed.
 const ramps=[];
 const rampMaterial=new THREE.MeshStandardMaterial({color:0x1ce8dc,emissive:0x087d82,emissiveIntensity:1.25,metalness:.35,roughness:.28});
@@ -426,9 +457,43 @@ for(let i=0;i<12;i++){
  ramp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
  ramp.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.22));
  ramp.castShadow=true;ramp.receiveShadow=true;scene.add(ramp);
- const stripe=new THREE.Mesh(new THREE.BoxGeometry(10.9,.08,.28),new THREE.MeshBasicMaterial({color:0xeaffff}));
- stripe.position.set(0,.37,2.7);ramp.add(stripe);
+ const rampChevrons=makeChevronPad(1.15);
+ rampChevrons.position.set(0,.34,.4);ramp.add(rampChevrons);
  ramps.push({mesh:ramp,u,lane,used:false,used1:false,used2:false});
+}
+
+// Finish line: checkered strip across the road plus a gantry arch, so the
+// end of the stage reads from far away instead of stopping abruptly.
+const FINISH_U=.985;
+{
+ const f=at(FINISH_U),gantry=new THREE.Group();
+ gantry.position.copy(placeOnTrack(FINISH_U,0,0));
+ gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
+ const black=new THREE.MeshStandardMaterial({color:0x10151c,roughness:.6});
+ const white=new THREE.MeshStandardMaterial({color:0xf6fbff,roughness:.5});
+ const gold=new THREE.MeshStandardMaterial({color:0xffc64f,emissive:0x8a5200,emissiveIntensity:.9,metalness:.7,roughness:.25});
+ for(let i=0;i<12;i++)for(let j=0;j<2;j++){
+  const sq=new THREE.Mesh(new THREE.BoxGeometry(.97,.07,.97),(i+j)%2?black:white);
+  sq.position.set(-5.35+i*.97,.1,-.5+j);gantry.add(sq);
+ }
+ for(const side of[-1,1]){
+  for(let k=0;k<6;k++){
+   const seg=new THREE.Mesh(new THREE.BoxGeometry(.85,1.55,.85),k%2?white:materials.cyan);
+   seg.position.set(side*6.7,.8+k*1.55,0);seg.castShadow=true;gantry.add(seg);
+  }
+  const flag=new THREE.Mesh(new THREE.ConeGeometry(.85,2.4,4),gold);
+  flag.scale.z=.18;flag.rotation.z=side*-Math.PI/2;flag.position.set(side*7.9,9.9,0);gantry.add(flag);
+ }
+ const banner=new THREE.Mesh(new THREE.BoxGeometry(14.6,1.7,.45),new THREE.MeshStandardMaterial({color:0x0a2e42,emissive:0x0b5e63,emissiveIntensity:.55,roughness:.4}));
+ banner.position.y=9.6;banner.castShadow=true;gantry.add(banner);
+ for(let i=0;i<16;i++){
+  const sq=new THREE.Mesh(new THREE.BoxGeometry(.9,.42,.5),i%2?black:white);
+  sq.position.set(-6.75+i*.9,8.62,0);gantry.add(sq);
+ }
+ const medallion=new THREE.Mesh(new THREE.TorusGeometry(1.05,.22,10,28),gold);
+ medallion.position.set(0,9.6,-.35);gantry.add(medallion);
+ const pad=makeChevronPad(.8);pad.position.set(0,.16,4.6);gantry.add(pad);
+ scene.add(gantry);
 }
 
 // Track power-ups: shield, magnet and turbo.
@@ -572,12 +637,13 @@ function updateFireworks(dt){
   fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkMaterial.opacity=.98;
  }
 }
-const state={mode:'intro',u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,shake:0,finished:false,collisionCooldown:0,jumpLatch:false,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
-const state2={u:.012,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,shake:0,finished:false,collisionCooldown:0,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
+const state={mode:'intro',u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,combo:0,shake:0,finished:false,collisionCooldown:0,jumpLatch:false,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
+const state2={u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity:0,jump:0,jumpV:0,boost:65,rings:0,score:0,elapsed:0,shake:0,finished:false,collisionCooldown:0,tumble:0,airTime:0,trickSpin:0,trickValue:0,trickCooldown:0,activePower:null,powerTimer:0};
 const keys={left:false,right:false,boost:false,jump:false};
 const keys2={left:false,right:false,boost:false,jump:false};
 let analogX=0;
 let gameMode='solo',selectedLevel='azure',selectedChallenge='classic';
+const CAMPAIGN=['azure','neon','frost','canyon','emerald'];
 const levelThemes={
  azure:{name:'AZURE COAST',sky:[0xb3e7ed,0x298fd6],fog:0x91e2ee,fogDensity:.00155,water:[0x043f50,0x14c7c1],road:0x263e48,rail:0xffb35e,rock:0x547f78,foliage:0x32a98d,leaf:0x78d5a5,coral:0xff765f,gold:0xffc64f,cyan:0x61ffe7,sun:0xffe6a1,sunLight:0xfff1d0,fill:0x5de9e2},
  neon:{name:'NEON BAY',sky:[0x301b66,0x090d2b],fog:0x211c55,fogDensity:.0019,water:[0x081b4c,0x1745a8],road:0x141d3c,rail:0xff3dcb,rock:0x252a58,foliage:0x452a83,leaf:0x7d35ba,coral:0xff3dcb,gold:0x47f5ff,cyan:0x76fff2,sun:0xff4bc8,sunLight:0x9d68ff,fill:0x3e9bff},
@@ -639,10 +705,12 @@ function readControls(player){
 addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gamepad.id||'GAMEPAD')));
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
-function reset(mode=gameMode){fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
+function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');audioInit();audioCtx?.resume();if(musicTrack&&!muted)musicTrack.play().catch(()=>showToast('TOUCHE POUR ACTIVER LA MUSIQUE'));showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':'PIP EST PRÊT · LET’S RUSH');}
 function pause(){if(state.mode==='playing'){state.mode='paused';musicTrack?.pause();ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)musicTrack?.play().catch(()=>{});ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');}}
 function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;musicTrack?.pause();ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
 $('pause-game').addEventListener('click',pause);ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('pause-main-menu').addEventListener('click',returnToMainMenu);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
+$('next-level').addEventListener('click',()=>{const next=CAMPAIGN[CAMPAIGN.indexOf(selectedLevel)+1];if(next){applyLevel(next);reset(gameMode);}else returnToMainMenu();});
+$('finish-menu').addEventListener('click',returnToMainMenu);
 ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.32,audioCtx.currentTime,.05);if(musicTrack){if(muted)musicTrack.pause();else if(state.mode==='playing'||state.mode==='intro')musicTrack.play().catch(()=>{});}});
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'){pause();return;}if(e.key==='Enter'&&state.mode==='intro'){reset('solo');return;}if(gameMode==='duo'&&state.mode==='playing'){if(e.key==='a'||e.key==='A')keys.left=true;if(e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift')keys.boost=true;if(e.key==='w'||e.key==='W')keys.jump=true;if(e.key==='ArrowLeft')keys2.left=true;if(e.key==='ArrowRight')keys2.right=true;if(e.key==='Enter')keys2.boost=true;if(e.key==='ArrowUp')keys2.jump=true;}else{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=true;if(e.key===' '&&state.mode==='playing')keys.jump=true;}});
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;if(e.key===' '||e.key==='w'||e.key==='W')keys.jump=false;if(e.key==='ArrowLeft')keys2.left=false;if(e.key==='ArrowRight')keys2.right=false;if(e.key==='Enter')keys2.boost=false;if(e.key==='ArrowUp')keys2.jump=false;});
@@ -709,8 +777,17 @@ function closeSettings(){ui.settings.classList.add('hidden');}
 $('settings-open').addEventListener('click',openSettings);$('pause-settings').addEventListener('click',openSettings);$('settings-close').addEventListener('click',closeSettings);$('settings-reset').addEventListener('click',()=>applyQuality('auto'));
 const clock=new THREE.Clock();
 let lastTime=performance.now(), fpsFrames=0,fpsTime=0;
+let finishCelebration={timer:-1,shown:false};
 function advanceRacer(st,k,dt){
- if(st.finished)return;st.elapsed+=dt;st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
+ st.prevU=st.u;
+ if(st.finished){
+  // Roll-out: keep rolling and decelerate past the gantry instead of
+  // freezing on the line; the chrono stays frozen at the crossing.
+  st.speed*=Math.exp(-dt*1.15);st.u=Math.min(.997,st.u+st.speed*dt/trackLength);
+  st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
+  return;
+ }
+ st.elapsed+=dt;st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
  const boosting=k.boost&&st.boost>0;boostEffectIntensity=Math.max(boostEffectIntensity,boosting?1:0);const target=st.activePower==='turbo'?70:(boosting?58:42);
  if(boosting){st.boost=Math.max(0,st.boost-20*dt);st.speed=lerp(st.speed,st.activePower==='turbo'?76:62,dt*2.2);}else{st.boost=Math.min(100,st.boost+9*dt);st.speed=lerp(st.speed,target,dt*1.35);}
  st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral=clamp(st.lateral+st.velocity*dt,-12.2,12.2);st.u+=st.speed*dt/trackLength;
@@ -718,7 +795,9 @@ function advanceRacer(st,k,dt){
  if(k.jump&&!st.jumpLatch&&st.jump<=.02){st.jumpV=12.8;st.jump=.01;sound('jump');}
  if(st.jump>.25){st.airTime+=dt;if((k.left||k.right)&&st.trickCooldown<=0){st.trickSpin+=(k.left?-1:1)*Math.PI*1.5;st.trickValue+=150;st.trickCooldown=.42;showToast('FIGURE AÉRIENNE +150');sound('trick');}}
  if(wasAirborne&&st.jump<=.02){if(st.trickValue){const award=st.trickValue+Math.round(st.airTime*120);st.score+=award;st.combo++;showToast('ATTERRISSAGE PARFAIT · +'+award);sound('trick');}st.airTime=0;st.trickSpin=0;st.trickValue=0;}
- st.jumpLatch=!!k.jump;st.score+=Math.round(st.speed*dt*2);if(st.u>.985){st.finished=true;st.speed=0;}
+ st.jumpLatch=!!k.jump;st.score+=Math.round(st.speed*dt*2);
+ if(!st.finishAnnounced&&st.prevU<.95&&st.u>=.95){st.finishAnnounced=true;showToast('DERNIER SPRINT · ARRIVÉE EN VUE');}
+ if(st.prevU<FINISH_U&&st.u>=FINISH_U){st.finished=true;st.score+=500;showToast('🏁 ARRIVÉE · +500');sound('power');}
 }
 function resolvePipCollision(dt){
  state.collisionCooldown=Math.max(0,state.collisionCooldown-dt);state2.collisionCooldown=Math.max(0,state2.collisionCooldown-dt);
@@ -748,12 +827,35 @@ function update(dt,time){
   advanceRacer(state,readControls(0),dt);if(gameMode==='solo'){ghostSampleClock+=dt;if(ghostSampleClock>=GHOST_SAMPLE_STEP){ghostSampleClock-=GHOST_SAMPLE_STEP;ghostSamples.push([state.u,state.lateral,state.jump]);}}if(gameMode==='duo'){advanceRacer(state2,readControls(1),dt);resolvePipCollision(dt);}
   for(const r of rings){if(!r.active)continue;const racers=gameMode==='duo'?[state,state2]:[state];let winner=null,best=.007;for(const st of racers){const du=Math.abs(r.u-st.u);if(du<.00028&&Math.abs(r.lateral-st.lateral)<(st.activePower==='magnet'?5.2:1.35)&&(!r.elevated||st.jump>0.8)){best=du;winner=st;}}if(winner){r.active=false;r.mesh.visible=false;winner.rings++;winner.score+=100;winner.boost=Math.min(100,winner.boost+2.2);sound('ring');}}
   for(const o of obstacles){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'hit1':'hit2';if(gameMode==='solo'?o.hit:o[flag])continue;if(Math.abs(o.u-st.u)<.00032&&Math.abs(o.lane-st.lateral)<1.55&&st.jump<1.6){if(gameMode==='solo')o.hit=true;else o[flag]=true;o.mesh.visible=gameMode==='solo'||(o.hit1&&o.hit2)?false:true;if(st.activePower==='shield'){st.activePower=null;st.powerTimer=0;showToast('BOUCLIER · IMPACT ABSORBÉ');sound('power');}else{st.speed=Math.max(13,st.speed*.56);st.shake=.45;st.tumble=.78;st.score=Math.max(0,st.score-100);sound('hit');}}}}
-  for(const b of boosts){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?b.used:b[flag])continue;if(Math.abs(b.u-st.u)<.00032&&Math.abs(st.lateral)<2.8){if(gameMode==='solo')b.used=true;else b[flag]=true;b.mesh.visible=gameMode==='solo'||(b.used1&&b.used2)?false:true;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);sound('boost');}}}
+  for(const b of boosts){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?b.used:b[flag])continue;if(st.prevU<b.u&&st.u>=b.u&&Math.abs(st.lateral)<2.6&&st.jump<2.2){if(gameMode==='solo')b.used=true;else b[flag]=true;b.mesh.visible=gameMode==='solo'||(b.used1&&b.used2)?false:true;st.boost=Math.min(100,st.boost+28);st.speed=Math.min(68,st.speed+16);sound('boost');}}}
   // Keep all ramps visible: hiding by a small progress threshold made them vanish while still in view.
   for(const p of powerups){p.mesh.rotation.y+=dt*1.8;for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?p.used:p[flag])continue;if(Math.abs(p.u-st.u)<.00032&&Math.abs(p.lane-st.lateral)<2.5){if(gameMode==='solo')p.used=true;else p[flag]=true;p.mesh.visible=gameMode==='solo'||(p.used1&&p.used2)?false:true;st.activePower=p.type;st.powerTimer=p.type==='turbo'?5.5:8;st.boost=Math.min(100,st.boost+18);showToast(({shield:'BOUCLIER',magnet:'AIMANT À RINGS',turbo:'TURBO'}[p.type])+' · '+Math.ceil(st.powerTimer)+' S');sound('power');}}}
-  for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(Math.abs(r.u-st.u)<.00038&&Math.abs(r.lane-st.lateral)<2.7){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,16.2);st.jump=Math.max(st.jump,.04);st.score+=75;sound('jump');}}}
+  // Swept crossing (prevU -> u) so a frame can never jump over the ramp,
+  // and lateral tolerance matching the ramp's full visual width: driving
+  // over any part of the 11.45-wide ramp launches, as it looks like it should.
+  for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(st.prevU<r.u&&st.u>=r.u&&Math.abs(r.lane-st.lateral)<5.5&&st.jump<2.2){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,Math.min(18,15+st.speed*.045));st.jump=Math.max(st.jump,.04);st.score+=75;showToast('TREMPLIN · FIGURE +75');sound('jump');}}}
   state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);state.tumble=Math.max(0,state.tumble-dt);state2.tumble=Math.max(0,state2.tumble-dt);
-  if(state.finished&&(gameMode==='solo'||state2.finished)){if(state.mode!=='finished')launchFireworks();state.mode='finished';musicTrack?.pause();ui.finish.classList.remove('hidden');const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';if(gameMode==='solo'){const ghostKey='azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle;try{if(state.elapsed<ghostBestTime&&ghostSamples.length>2)localStorage.setItem(ghostKey,JSON.stringify({elapsed:state.elapsed,samples:ghostSamples}));}catch(e){}const key='azure-rush-best-'+selectedLevel+'-'+selectedChallenge;let best=0;try{best=Number(localStorage.getItem(key))||0;if(!best||state.elapsed<best){localStorage.setItem(key,String(state.elapsed));best=state.elapsed;}}catch(e){}const objective=selectedChallenge==='ringhunt'?(state.rings>=25?'OBJECTIF ATTEINT':'OBJECTIF : 25 RINGS · '+state.rings+'/25'):selectedChallenge==='time'?'CHRONO · '+state.elapsed.toFixed(2)+' S':'RECORD · '+best.toFixed(2)+' S';ui.final.textContent=state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+objective;}else ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';}
+  if(state.finished&&(gameMode==='solo'||state2.finished)){
+   if(finishCelebration.timer<0){finishCelebration.timer=1.5;launchFireworks();}
+   else if(!finishCelebration.shown){
+    finishCelebration.timer-=dt;
+    if(finishCelebration.timer<=0){
+     finishCelebration.shown=true;state.mode='finished';musicTrack?.pause();ui.finish.classList.remove('hidden');
+     const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';
+     const stageIndex=CAMPAIGN.indexOf(selectedLevel),nextLevel=CAMPAIGN[stageIndex+1]||null;
+     try{const done=Number(localStorage.getItem('azure-rush-campaign'))||0;if(stageIndex+1>done)localStorage.setItem('azure-rush-campaign',String(stageIndex+1));}catch(e){}
+     $('campaign-progress').textContent='CAMPAGNE · STAGE '+(stageIndex+1)+'/'+CAMPAIGN.length+' · '+levelThemes[selectedLevel].name+(nextLevel?' → '+levelThemes[nextLevel].name:' · TERMINÉE 🏆');
+     $('next-level').textContent=nextLevel?('NIVEAU SUIVANT · '+levelThemes[nextLevel].name+' ↗'):'CAMPAGNE TERMINÉE · MENU ↗';
+     if(gameMode==='solo'){
+      const ghostKey='azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle;try{if(state.elapsed<ghostBestTime&&ghostSamples.length>2)localStorage.setItem(ghostKey,JSON.stringify({elapsed:state.elapsed,samples:ghostSamples}));}catch(e){}
+      const key='azure-rush-best-'+selectedLevel+'-'+selectedChallenge;let best=0;try{best=Number(localStorage.getItem(key))||0;if(!best||state.elapsed<best){localStorage.setItem(key,String(state.elapsed));best=state.elapsed;}}catch(e){}
+      const objective=selectedChallenge==='ringhunt'?(state.rings>=25?'OBJECTIF ATTEINT':'OBJECTIF : 25 RINGS · '+state.rings+'/25'):selectedChallenge==='time'?'CHRONO · '+state.elapsed.toFixed(2)+' S':'RECORD · '+best.toFixed(2)+' S';
+      const rank=state.rings>=25&&state.elapsed<170?'S':state.rings>=18?'A':state.rings>=10?'B':'C';
+      ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective;
+     }else ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';
+    }
+   }
+  }
   if(gameMode==='duo'&&state2.finished&&state.finished){} 
   engineUpdate(Math.max(state.speed,state2.speed));
  }
@@ -761,6 +863,7 @@ function update(dt,time){
  updateBoostStreaks(dt);
  if(gameMode==='solo'&&state.mode==='playing'&&ghostPlayback.length){const sample=ghostPlayback[Math.min(ghostPlayback.length-1,Math.floor(state.elapsed/GHOST_SAMPLE_STEP))];if(sample){const gf=at(sample[0]);ghostActor.position.copy(gf.p).addScaledVector(gf.b,sample[1]).addScaledVector(gf.n,.16+sample[2]);ghostActor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gf.b,gf.n,gf.t.clone().negate()));ghostActor.visible=true;}}else ghostActor.visible=false;
  if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time,1);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
+ for(const b of boosts)if(b.mesh.visible)b.mesh.scale.setScalar(1+Math.sin(time*6+b.u*240)*.07);
  for(const r of rings)if(r.active){
  // Spin around the upright diameter, like classic arcade collectibles.
  r.mesh.rotateY(dt*3.8);
@@ -793,4 +896,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='PBR · HDRI · CINEMATIC POST · READY';
+ui.loading.textContent='V0.2.0 · LOOPINGS RACCORDÉS · ARRIVÉE + CAMPAGNE · READY';
