@@ -9,12 +9,17 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 ## Fonctionnalités
 
 - Course 3D temps réel avec Three.js, tracé allongé de 200 % (+200 %, soit environ trois fois la distance initiale), quatre loopings verticaux, virages amples, obstacles, anneaux et boosts.
-- **12 tremplins pleine largeur** : rampes de 11,45 unités sur une piste de 11,6 unités, elles déclenchent une impulsion de saut au passage, avec figures aériennes et bonus de réception.
+- **12 tremplins pleine largeur** : rampes de 11,45 unités sur une piste de 11,6 unités, elles déclenchent une impulsion de saut au passage sur toute leur largeur visible (détection balayée, impossible à traverser sans sauter), avec figures aériennes et bonus de réception.
 - **Obstacles rocheux** : 54 amas de pierres irrégulières remplacent les anciens blocs rouges ; leur taille a été augmentée de 55 % pour une meilleure lisibilité en course.
 - **3 pouvoirs temporaires** : bouclier anti-collision, aimant à rings et turbo.
 - **3 modes** : Classique, Time Attack et Ring Hunt (objectif 25 rings), avec meilleur chrono mémorisé par niveau et mode.
 - **Ghost racer** : fantôme de la meilleure course personnelle, enregistré localement par circuit et véhicule puis rejoué lors de la tentative suivante.
 - **Décors dédiés** : skyline néon, cristaux de glace, arches du canyon et ruines de jungle selon le niveau.
+- **v0.2.3** : fondus entre niveaux réellement audibles sur iPhone (musique routée par des gains WebAudio, Safari ignorant `HTMLAudioElement.volume`) : fondu descendant de 1,6 s à l'écran de résultats, fondu montant de 1,8 s au niveau suivant, fondu croisé en cas d'enchaînement rapide. Bruitages discrets ajoutés/renforcés : moteur et vent selon la vitesse et le boost, turbo, tremplin, rings, réception, collisions, arrivée et clics d'interface.
+- **v0.2.2** : bande-son enregistrée pleine qualité (MP3 320 kb/s stéréo, décodage float32) — « Powers Rising » réintroduite sur Azure Coast et quatre pistes comparables du même compositeur sur les autres stages, fondu descendant puis montant entre niveaux. La musique procédurale 8 bits de la v0.2.1 est retirée.
+- **v0.2.1** : bords de route respectés hors bifurcations, décor replacé hors de la chaussée, transitions de cascades (saut, figure, réception, inclinaison) adoucies.
+- **Arrivée et campagne** : portique d'arrivée à damier, ligne d'arrivée, décélération en roue libre après le franchissement, feux d'artifice, écran de résultats (rang S/A/B/C, chrono, rings, score) et enchaînement des 5 stages dans l'ordre Azure Coast → Neon Bay → Frostline → Red Canyon → Emerald Ruins, progression mémorisée localement.
+- **Turbos en double chevron** jaune pulsé, lisibles de loin, remplaçant l'ancien rectangle lumineux.
 - Grand final avec feux d'artifice au premier plan et explosions sonores WebAudio.
 - **5 ambiances** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Il s'agit actuellement de variantes d'ambiance visuelle, pas encore de cinq tracés indépendants.
 - **Garage à 4 véhicules** : Pip, TOY RACER, NEON GT et FROST BUGGY.
@@ -23,7 +28,7 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 - Pipeline de rendu adaptatif : éclairage d'environnement HDRI (Poly Haven) avec repli studio procédural, matériaux PBR, cartes normales et de rugosité procédurales, réflexions IBL via PMREM, ombres PCF et ombres de contact.
 - Post-traitement : ACES Filmic, bloom subtil, flou directionnel piloté par le déplacement caméra et anticrénelage SMAA. Le mode Éco désactive les effets coûteux ; les profils supérieurs les activent progressivement.
 - Profils graphiques Auto, Éco, Équilibré et Élevé, adaptés au type d'appareil.
-- Musique de fond et effets sonores générés en WebAudio.
+- Bande-son enregistrée 320 kb/s (une piste par stage) ; effets sonores et moteur générés en WebAudio.
 
 ## Jouer
 
@@ -70,25 +75,24 @@ npm run preview
 - Three.js 0.188.0 (RGBELoader, PMREM, EffectComposer, UnrealBloomPass, SMAA)
 - Vite 8.4.5
 - JavaScript ES modules
-- JSZip pour extraire les archives PBR
 - WebAudio pour les effets sonores
 - GitHub Actions et GitHub Pages pour le build et le déploiement
 
 ## Matériaux et crédits
 
-Les matériaux PBR sont récupérés depuis ambientCG (licence CC0) :
+Les matériaux PBR proviennent d'ambientCG (licence CC0) et sont hébergés dans le dépôt (`public/assets/pbr/`), sans téléchargement tiers au runtime :
 
 - [Rock 054](https://ambientcg.com/view?id=Rock054) — roches et îles.
 - [Concrete 042 D](https://ambientcg.com/view?id=Concrete042D) — chaussée.
 - [Metal 052 A](https://ambientcg.com/view?id=Metal052A) — rails et détails métalliques.
 
-La musique utilisée est **« Powers Rising » de Mikael Hellman & Lennart 3000**, sous licence Creative Commons Attribution 4.0 (CC BY 4.0). Le crédit complet et les liens de licence figurent dans [ASSETS.md](ASSETS.md).
+Chaque stage a sa piste enregistrée de Mikael Hellman (CC BY 4.0, MP3 320 kb/s stéréo hébergé dans le dépôt, niveaux sonores alignés autour de −14,5 LUFS), avec fondu descendant puis montant lors du changement de niveau : Azure Coast « Powers Rising », Neon Bay « Synthwave Love », Frostline « Vinterlands », Red Canyon « Embers of Triumph », Emerald Ruins « Earth ». Détails et licences dans [ASSETS.md](ASSETS.md).
 
 ## Build et publication
 
 Chaque push sur main déclenche le workflow GitHub Actions :
 
-1. installation des dépendances ;
+1. installation reproductible des dépendances (`npm ci`, lockfile commité) ;
 2. contrôle syntaxique avec npm run check ;
 3. compilation avec npm run build ;
 4. publication de l'artefact sur GitHub Pages.
@@ -97,7 +101,7 @@ Chaque push sur main déclenche le workflow GitHub Actions :
 
 ## Pipeline graphique — limites techniques
 
-Le rendu utilise une HDRI convertie en environnement PMREM pour l'éclairage indirect et les reflets des matériaux PBR. Si le téléchargement HDRI échoue ou est bloqué, un environnement studio généré localement prend le relais. Les cartes normales et de rugosité sont procédurales et partagées pour limiter les appels de rendu.
+Le rendu utilise une HDRI convertie en environnement PMREM pour l'éclairage indirect et les reflets des matériaux PBR. La HDRI Poly Haven (CC0) est hébergée dans le dépôt ; si son chargement local échoue, un environnement studio généré localement prend le relais.
 
 Le flou de vitesse est une approximation basée sur le mouvement de la caméra, et non un buffer de vélocité par pixel. Les ombres de contact des pilotes sont des blobs doux complétés par les ombres directionnelles PCF. SMAA fournit un anticrénelage spatial ; le TAA accumulatif n'est pas activé, car l'historique temporel peut produire du ghosting sur une caméra de course rapide. Les reflets IBL sont physiquement basés sur l'environnement, mais ne sont pas des réflexions ray-tracées ni du screen-space reflection. En écran partagé, le post-traitement est volontairement contourné pour préserver les performances.
 
