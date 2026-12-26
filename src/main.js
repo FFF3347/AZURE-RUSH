@@ -201,7 +201,17 @@ const road=new THREE.Mesh(makeRibbon(),materials.road);road.receiveShadow=true;r
 /* v0.4.0 toy-track lot (original, no brand asset): cream centre guide stripe,
    glossy orange loop rings and plastic support pillars so the suspended
    course reads as a miniature toy set. Visual only, gameplay unchanged. */
-const toyStripe=new THREE.Mesh(makeRibbon(.34,.07),mat(0xfff3d6,.32,.08));toyStripe.receiveShadow=true;scene.add(toyStripe);
+const toyStripe=new THREE.Mesh(makeRibbon(.55,.07),mat(0xfff3d6,.32,.08));toyStripe.receiveShadow=true;scene.add(toyStripe);
+function makeSideBand(offset,half,normalOffset,material){
+ const positions=[],indices=[];
+ for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i];
+  for(const v of [-half,half]){const q=c.clone().addScaledVector(b,offset+v).addScaledVector(n,normalOffset);positions.push(q.x,q.y,q.z);}}
+ for(let i=0;i<segs;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,material);m.receiveShadow=true;scene.add(m);return m;
+}
+const toyBandMat=mat(0xff6a00,.26,.15);
+makeSideBand(-4.85,.85,.06,toyBandMat);makeSideBand(4.85,.85,.06,toyBandMat);
 const toyOrange=mat(0xff6a00,.24,.18),toyBlue=mat(0x1464d2,.3,.14);
 for(const loop of loopSpecs){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(loop.r+.7,.42,10,72),toyOrange);
@@ -649,6 +659,42 @@ function preloadNextStage(idleIndex,currentTarget){
  idle.src=MUSIC[nextLevel].file;idle.dataset.level=nextLevel;idle.load();
  if(deckGains[idleIndex]&&audioCtx){deckGains[idleIndex].gain.cancelScheduledValues(audioCtx.currentTime);deckGains[idleIndex].gain.setValueAtTime(0,audioCtx.currentTime);}
 }
+
+// Fallback soundtrack (WebAudio synth) used only when the recorded MP3
+// cannot load/play, so the game is never silent. Stops automatically
+// when a real deck starts successfully.
+let fallbackTimer=null,fallbackStep=0,fallbackGain=null;
+const FALLBACK_ROOTS={azure:110,neon:98,frost:87.31,canyon:82.41,emerald:92.5};
+function stopFallbackMusic(){
+ if(fallbackTimer){clearInterval(fallbackTimer);fallbackTimer=null;}
+ if(fallbackGain&&audioCtx){fallbackGain.gain.setTargetAtTime(0,audioCtx.currentTime,.1);}
+}
+function startFallbackMusic(level){
+ audioInit();if(!audioCtx||muted)return;
+ audioCtx.resume();
+ if(fallbackTimer)return;
+ if(!fallbackGain){fallbackGain=audioCtx.createGain();fallbackGain.gain.value=0;fallbackGain.connect(musicBus);}
+ fallbackGain.gain.setTargetAtTime(.5,audioCtx.currentTime,.4);
+ const root=FALLBACK_ROOTS[level]||110;
+ const chords=[[0,3,7,12],[ -4,0,3,8],[-2,2,5,10],[0,3,7,14]];
+ const playStep=()=>{
+  if(!audioCtx||muted)return;
+  const step=fallbackStep++,bar=Math.floor(step/8)%4,chord=chords[bar];
+  const t=audioCtx.currentTime+.03;
+  const note=(semi,dur,type,vol)=>{
+   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+   o.type=type;o.frequency.value=root*Math.pow(2,semi/12);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);
+   g.gain.exponentialRampToValueAtTime(.001,t+dur);
+   o.connect(g);g.connect(fallbackGain);o.start(t);o.stop(t+dur+.05);
+  };
+  if(step%8===0){chord.forEach(semi=>note(semi,2.6,'triangle',.05));note(chord[0]-12,2.6,'sine',.16);}
+  if(step%2===0)note(chord[0]-12,0.32,'sawtooth',.045);
+  note(chord[step%4]+12,0.34,'square',.028);
+ };
+ playStep();fallbackTimer=setInterval(playStep,240);
+ try{showToast('♪ MUSIQUE DE SECOURS · PISTE AUDIO ABSENTE');}catch(e){}
+}
 function startMusic(level=selectedLevel,fadeIn=MUSIC_FADE_IN){
  const target=MUSIC[level]?level:'azure',cfg=MUSIC[target];
  audioInit();audioCtx?.resume();
@@ -667,7 +713,9 @@ function startMusic(level=selectedLevel,fadeIn=MUSIC_FADE_IN){
  if(deckGains[newIndex]&&audioCtx){deckGains[newIndex].gain.cancelScheduledValues(audioCtx.currentTime);deckGains[newIndex].gain.setValueAtTime(0,audioCtx.currentTime);}
  else deck.volume=0;
  musicDeck=newIndex;musicLevel=target;musicPlaying=true;
- deck.play().then(()=>{if(musicPlaying&&musicDeck===newIndex)rampDeckGain(newIndex,muted?0:MUSIC_VOLUME,fadeIn);}).catch(()=>{});
+ deck.play().then(()=>{stopFallbackMusic();if(musicPlaying&&musicDeck===newIndex)rampDeckGain(newIndex,muted?0:MUSIC_VOLUME,fadeIn);}).catch(()=>{if(musicPlaying&&musicDeck===newIndex)startFallbackMusic(target);});
+ deck.onerror=()=>{if(musicPlaying&&musicDeck===newIndex)startFallbackMusic(target);};
+ setTimeout(()=>{if(musicPlaying&&musicDeck===newIndex&&deck.readyState===0&&deck.networkState===3)startFallbackMusic(target);},3500);
  if(oldIndex!==newIndex&&oldWasPlaying){
   // True crossfade: the previous stage fades out under the new one.
   fadeDeck(oldIndex,0,MUSIC_FADE_OUT,()=>{oldDeck.pause();preloadNextStage(oldIndex,target);});
@@ -676,7 +724,7 @@ function startMusic(level=selectedLevel,fadeIn=MUSIC_FADE_IN){
  }
 }
 function stopMusic(fade=1.2){
- musicPlaying=false;musicToken++;
+ musicPlaying=false;musicToken++;stopFallbackMusic();
  musicDecks.forEach((deck,index)=>{if(!deck.paused)fadeDeck(index,0,fade,()=>deck.pause());});
 }
 function audioInit(){
@@ -714,7 +762,7 @@ function audioInit(){
 }
 // iOS unlock: create/resume the context on the first real gesture.
 for(const eventName of ['pointerdown','touchend','keydown']){
- addEventListener(eventName,()=>{audioInit();if(audioCtx&&audioCtx.state!=='running')audioCtx.resume();},{capture:true,passive:true});
+ addEventListener(eventName,()=>{audioInit();if(audioCtx){if(audioCtx.state!=='running')audioCtx.resume();try{const b=audioCtx.createBuffer(1,1,22050),src=audioCtx.createBufferSource();src.buffer=b;src.connect(audioCtx.destination);src.start(0);}catch(e){}}},{capture:true,passive:true});
 }
 function tone(freq,duration=.12,type='sine',volume=.14,slide=0,delay=0){
  if(!audioCtx||muted)return;
@@ -1296,4 +1344,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.4.0 · PISTE JOUET · CARTE POSTALE MAIL · READY';
+ui.loading.textContent='V0.4.1 · PISTE JOUET ORANGE · SON CORRIGÉ · READY';
