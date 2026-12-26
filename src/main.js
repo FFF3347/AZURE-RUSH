@@ -1051,8 +1051,8 @@ function update(dt,time){
       const ghostText=!Number.isFinite(previousGhostTime)?'👻 FANTÔME CRÉÉ · '+state.elapsed.toFixed(2)+' S':newRecord?'👻 NOUVEAU RECORD · −'+(previousGhostTime-state.elapsed).toFixed(2)+' S SUR TON FANTÔME':'👻 FANTÔME DEVANT · +'+(state.elapsed-previousGhostTime).toFixed(2)+' S';
       const nextMedal=medal===1?' · PROCHAIN ARGENT : 18 RINGS OU < 175 S':medal===2?' · PROCHAIN OR : 25 RINGS + < 170 S':'';
       $('medal-result').textContent=MEDALS[medal].icon+' MÉDAILLE '+MEDALS[medal].name+(medal>previousMedal?' · NOUVELLE !':'')+nextMedal;
-      ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective+' · MEILLEUR COMBO ×'+comboMultiplier({combo:state.bestCombo})+' ('+state.bestCombo+') · '+ghostText;
-     }else{$('medal-result').textContent='';ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';}
+      lastPostcardResult={level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:stageIndex+1,score:state.score,rings:state.rings,elapsed:state.elapsed,rank,medal:MEDALS[medal].name,medalIcon:MEDALS[medal].icon,bestCombo:state.bestCombo,comboMultiplier:comboMultiplier({combo:state.bestCombo}),ghostText};ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective+' · MEILLEUR COMBO ×'+comboMultiplier({combo:state.bestCombo})+' ('+state.bestCombo+') · '+ghostText;
+     }else{$('medal-result').textContent='';lastPostcardResult={level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:stageIndex+1,score:Math.max(state.score,state2.score),rings:Math.max(state.rings,state2.rings),elapsed:Math.max(state.elapsed,state2.elapsed),rank:winner,medal:'DUO',medalIcon:'🏁',bestCombo:Math.max(state.bestCombo,state2.bestCombo),comboMultiplier:comboMultiplier({combo:Math.max(state.bestCombo,state2.bestCombo)}),ghostText:winner+' GAGNE · '+state.score+' / '+state2.score+' PTS'};ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';}
     }
    }
   }
@@ -1076,6 +1076,77 @@ function update(dt,time){
  ui.status.textContent=gameMode==='duo'?'P1 '+Math.round(state.speed*3.6)+' · P2 '+Math.round(state2.speed*3.6):(state.activePower?state.activePower.toUpperCase()+' · '+Math.ceil(state.powerTimer)+'S':'AZURE RUSH · FULL THROTTLE');
  const a=particleGeo.attributes.position;for(let i=0;i<particleGeo.drawRange.count;i++){const z=a.getZ(i);if(z>f.p.z+25)a.setZ(i,z-1180);if(z<f.p.z-1250)a.setZ(i,z+1180);a.setZ(i,a.getZ(i)-Math.max(state.speed,state2.speed)*dt*1.7);}a.needsUpdate=true;
 }
+
+/* v0.3.1 finish postcard — original canvas art + live scene capture,
+   inspired by the save-a-postcard idea, no third-party asset copied.
+   Export is a 1200x630 PNG, shareable through the native share sheet
+   (iPhone) with a download fallback. */
+let lastPostcardResult=null,lastPostcardBlob=null,lastPostcardUrl='';
+const POSTCARD_THEMES={azure:['#8fe8f2','#1689c9','#ff765f'],neon:['#3b1d78','#090d2b','#ff3dcb'],frost:['#e8f7ff','#5d9fd0','#ffb35e'],canyon:['#ffc38a','#8f3b43','#ffd26e'],emerald:['#9fe8b8','#0d5c52','#ffd16a']};
+function postcardData(){
+ if(lastPostcardResult)return lastPostcardResult;
+ const medal=medalFor(state.elapsed,state.rings);
+ return {level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:CAMPAIGN.indexOf(selectedLevel)+1,score:state.score,rings:state.rings,elapsed:state.elapsed,rank:'—',medal:MEDALS[medal].name,medalIcon:MEDALS[medal].icon,bestCombo:state.bestCombo,comboMultiplier:comboMultiplier({combo:state.bestCombo}),ghostText:''};
+}
+function drawPostcard(){
+ const d=postcardData(),canvas=document.createElement('canvas');canvas.width=1200;canvas.height=630;
+ const ctx=canvas.getContext('2d'),colors=POSTCARD_THEMES[d.level]||POSTCARD_THEMES.azure;
+ const grad=ctx.createLinearGradient(0,0,1200,630);grad.addColorStop(0,colors[0]);grad.addColorStop(.58,colors[1]);grad.addColorStop(1,'#041826');ctx.fillStyle=grad;ctx.fillRect(0,0,1200,630);
+ // Live scene capture when the WebGL buffer can be read in the same frame.
+ try{
+  syncVehicleVisibility(true,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  if(postEnabled)composer.render(.016);else renderer.render(scene,camera);
+  const src=renderer.domElement,scale=Math.max(1200/src.width,630/src.height),w=src.width*scale,h=src.height*scale;
+  ctx.globalAlpha=.88;ctx.drawImage(src,(1200-w)/2,(630-h)/2,w,h);ctx.globalAlpha=1;
+ }catch(e){}
+ const shade=ctx.createLinearGradient(0,250,0,630);shade.addColorStop(0,'rgba(2,19,28,0)');shade.addColorStop(.55,'rgba(2,19,28,.58)');shade.addColorStop(1,'rgba(2,19,28,.94)');ctx.fillStyle=shade;ctx.fillRect(0,0,1200,630);
+ ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=18;ctx.strokeRect(9,9,1182,612);
+ ctx.strokeStyle=colors[2];ctx.lineWidth=4;ctx.strokeRect(34,34,1132,562);
+ // Stamp
+ ctx.save();ctx.translate(1018,58);ctx.rotate(.06);ctx.fillStyle='#fff8e8';ctx.fillRect(0,0,126,150);ctx.strokeStyle=colors[2];ctx.setLineDash([7,6]);ctx.lineWidth=3;ctx.strokeRect(8,8,110,134);ctx.setLineDash([]);ctx.fillStyle=colors[1];ctx.font='900 58px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('A',63,76);ctx.font='800 17px system-ui,sans-serif';ctx.fillText('AZURE',63,106);ctx.fillText('RUSH',63,128);ctx.restore();
+ ctx.textAlign='left';ctx.fillStyle='#ffffff';ctx.font='900 34px system-ui,sans-serif';ctx.fillText('AZURE RUSH',64,92);
+ ctx.font='800 19px system-ui,sans-serif';ctx.fillStyle='#c9f7ff';ctx.fillText('CARTE POSTALE · STAGE '+d.stage+'/5',64,124);
+ ctx.font='900 82px system-ui,sans-serif';ctx.fillStyle='#ffffff';ctx.fillText(d.levelName,60,438);
+ ctx.font='900 38px system-ui,sans-serif';ctx.fillStyle='#ffe27a';ctx.fillText(d.medalIcon+' MÉDAILLE '+d.medal+' · RANG '+d.rank,64,492);
+ ctx.font='800 30px system-ui,sans-serif';ctx.fillStyle='#ffffff';
+ ctx.fillText(d.score.toLocaleString('fr-FR')+' PTS · '+d.rings+' RINGS · '+d.elapsed.toFixed(2)+' S · COMBO ×'+d.comboMultiplier+' ('+d.bestCombo+')',64,542);
+ ctx.font='700 22px system-ui,sans-serif';ctx.fillStyle='#bff5ff';
+ const date=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+ ctx.fillText((d.ghostText?d.ghostText+' · ':'')+date,64,582);
+ return canvas;
+}
+function refreshPostcard(){
+ return new Promise(resolve=>{
+  const canvas=drawPostcard();
+  canvas.toBlob(blob=>{
+   lastPostcardBlob=blob;
+   if(lastPostcardUrl)URL.revokeObjectURL(lastPostcardUrl);
+   lastPostcardUrl=blob?URL.createObjectURL(blob):canvas.toDataURL('image/png');
+   $('postcard-preview').src=lastPostcardUrl;
+   $('postcard-status').textContent=blob?'Prête à partager · PNG 1200 × 630.':'Aperçu prêt · partage indisponible, téléchargement possible.';
+   resolve(blob);
+  },'image/png');
+ });
+}
+async function sharePostcard(){
+ const blob=lastPostcardBlob||await refreshPostcard(),d=postcardData();
+ const file=blob?new File([blob],'azure-rush-'+d.level+'-carte-postale.png',{type:'image/png'}):null;
+ const text='AZURE RUSH · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal;
+ try{
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'AZURE RUSH — carte postale',text});$('postcard-status').textContent='Carte postale partagée.';return;}
+  if(navigator.share){await navigator.share({title:'AZURE RUSH — carte postale',text,url:location.href});$('postcard-status').textContent='Lien partagé · image téléchargeable ci-dessous.';return;}
+  throw new Error('share unavailable');
+ }catch(e){if(e&&e.name==='AbortError')return;$('postcard-status').textContent='Partage natif indisponible ici · utilise TÉLÉCHARGER PNG.';}
+}
+async function downloadPostcard(){
+ const blob=lastPostcardBlob||await refreshPostcard(),d=postcardData();
+ const a=document.createElement('a');a.href=lastPostcardUrl;a.download='azure-rush-'+d.level+'-carte-postale.png';document.body.appendChild(a);a.click();a.remove();
+ $('postcard-status').textContent='PNG téléchargé.';
+}
+$('postcard-open').addEventListener('click',async()=>{sound('click');$('postcard-panel').classList.remove('hidden');await refreshPostcard();});
+$('postcard-close').addEventListener('click',()=>$('postcard-panel').classList.add('hidden'));
+$('postcard-share').addEventListener('click',sharePostcard);
+$('postcard-download').addEventListener('click',downloadPostcard);
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30){const next=Math.max(.78,renderer.getPixelRatio()*.92);renderer.setPixelRatio(next);composer.setPixelRatio(next);composer.setSize(innerWidth,innerHeight);}fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);syncVehicleVisibility(true,false);renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);syncVehicleVisibility(false,true);renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,w,h);renderer.render(scene,camera2);syncVehicleVisibility(true,true);renderer.setScissorTest(false);}else{syncVehicleVisibility(true,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();const elapsed=Math.max(.001,(now-previousCameraTime)/1000),dx=camera.position.x-previousCameraPosition.x,dy=camera.position.y-previousCameraPosition.y,dz=camera.position.z-previousCameraPosition.z;velocityBlurPass.uniforms.velocity.value.set(clamp(dx*.0025,-.012,.012),clamp((-dz*.00011+dy*.0012),-.014,.014));previousCameraPosition.copy(camera.position);previousCameraTime=now;renderer.setViewport(0,0,innerWidth,innerHeight);if(postEnabled){composer.render(dt);}else renderer.render(scene,camera);}}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera2.aspect=Math.max(.5,innerWidth/2)/innerHeight;camera2.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));renderer.setSize(innerWidth,innerHeight);composer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));composer.setSize(innerWidth,innerHeight);});
@@ -1097,4 +1168,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.3.0 · FANTÔME · MÉDAILLES · COMBOS · READY';
+ui.loading.textContent='V0.3.1 · CARTE POSTALE · FANTÔME · MÉDAILLES · COMBOS · READY';

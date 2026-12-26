@@ -125,3 +125,11 @@
 .medal-line{font-weight:800;color:#ffe2a1!important}
 .medal-result{font-size:13px!important;font-weight:900;letter-spacing:1.4px;color:#ffe2a1!important;margin:-14px 0 18px!important}
 @media(max-width:700px){.challenge-hud{top:74px;gap:5px}.challenge-hud span{padding:6px 9px;font-size:8px;letter-spacing:1px}}
+
+/* v0.3.1 finish postcard */
+.postcard-panel{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#02131ccc;backdrop-filter:blur(14px)}
+.postcard-panel.hidden{display:none}
+.postcard-card{width:min(920px,100%);max-height:100%;overflow:auto;padding:20px;border:1px solid #d5faff45;border-radius:24px;background:linear-gradient(145deg,#082c3cf2,#061c2bf5);box-shadow:0 28px 80px #0009;text-align:center}
+.postcard-card img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 16px 44px #0008}
+.postcard-card p{font-size:11px!important;letter-spacing:1.6px;font-weight:800;color:#bff5ff!important;margin:14px 0 4px!important}
+@media(max-width:700px){.postcard-card{padding:14px;border-radius:18px}.postcard-card .menu-actions{gap:8px}.postcard-card button{flex:1 1 30%}}
