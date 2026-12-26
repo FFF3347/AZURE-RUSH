@@ -150,3 +150,5 @@
 #objective-icon{display:inline-block;font-size:14px;line-height:1}
 .controls-hint{line-height:1.9}
 @media(max-width:700px){.identity-form input{width:150px}.identity-box{margin-top:10px;padding:10px}.objective-arrow{font-size:9px;padding:6px 9px}}
+
+.version-badge{display:inline-block;margin:.35rem 0 .2rem;padding:.45rem .9rem;border-radius:999px;background:#ff6a00;color:#fff;font-weight:800;letter-spacing:.08em;font-size:clamp(.85rem,3.4vw,1.15rem);box-shadow:0 6px 24px rgba(255,106,0,.45)}

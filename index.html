@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#061c2b">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <script>
+  // Anti stale-cache: if the deployed version.json is newer than this
+  // page, reload once with a cache-busting query so Safari/Pages CDN
+  // cannot keep serving the previous build.
+  (function(){var embedded='0.4.1';try{
+    fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){
+      if(v&&v.version&&v.version!==embedded&&!sessionStorage.getItem('azure-reloaded-'+v.version)){
+        sessionStorage.setItem('azure-reloaded-'+v.version,'1');
+        location.replace(location.pathname+'?v='+encodeURIComponent(v.version));
+      }
+    }).catch(function(){});
+  }catch(e){}})();
+  </script>
   <meta name="description" content="AZURE RUSH — une course 3D arcade à travers les îles du vent.">
   <title>AZURE RUSH — Ride the impossible coast</title>
 </head>
@@ -22,6 +38,7 @@
     </header>
     <section class="intro" id="intro">
       <div class="eyebrow"><span></span> ISLANDS OF THE WIND · STAGE 01</div>
+      <div class="version-badge">V0.4.1 · PISTE JOUET ORANGE · SON CORRIGÉ</div>
       <h1>CHASE THE<br><em>HORIZON.</em></h1>
       <p>Un robot. Une côte infinie. Aucune limite.</p>
       <div class="identity-box" id="identity-box">
@@ -81,7 +98,7 @@
     <div class="toast" id="toast"></div>
     <div class="finish-panel hidden" id="finish-panel"><div class="eyebrow">🏁 ARRIVÉE · RUN COMPLETE</div><h2>WHAT A RIDE.</h2><p id="finish-identity" class="finish-identity"></p><p id="final-score"></p><p id="medal-result" class="medal-result"></p><p id="campaign-progress" class="campaign-progress"></p><div class="menu-actions centered"><button id="next-level" class="primary-btn">NIVEAU SUIVANT <span>↗</span></button><button id="again" class="secondary-btn">REJOUER</button><button id="finish-menu" class="secondary-btn">⌂ MENU</button><button id="postcard-open" class="secondary-btn">✉ CARTE POSTALE</button></div></div>
     <div class="postcard-panel hidden" id="postcard-panel" role="dialog" aria-modal="true" aria-label="Carte postale de fin de course"><div class="postcard-card"><div class="eyebrow">✉ CARTE POSTALE · AZURE RUSH</div><img id="postcard-preview" alt="Aperçu de la carte postale de fin de course"><p id="postcard-status">Prête à partager.</p><div class="menu-actions centered"><button id="postcard-share" class="primary-btn">PARTAGER PNG <span>↗</span></button><button id="postcard-mail" class="secondary-btn">✉ MAIL</button><button id="postcard-download" class="secondary-btn">TÉLÉCHARGER PNG</button><button id="postcard-close" class="secondary-btn">FERMER</button></div></div></div>
-    <footer><span>AZURE RUSH <b>0.4.0</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
+    <footer><span>AZURE RUSH <b>0.4.1</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>
