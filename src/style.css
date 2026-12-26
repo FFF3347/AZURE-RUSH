@@ -152,3 +152,9 @@
 @media(max-width:700px){.identity-form input{width:150px}.identity-box{margin-top:10px;padding:10px}.objective-arrow{font-size:9px;padding:6px 9px}}
 
 .version-badge{display:inline-block;margin:.35rem 0 .2rem;padding:.45rem .9rem;border-radius:999px;background:#ff6a00;color:#fff;font-weight:800;letter-spacing:.08em;font-size:clamp(.85rem,3.4vw,1.15rem);box-shadow:0 6px 24px rgba(255,106,0,.45)}
+
+/* v0.5.0 finish fireworks overlay: DOM canvas above panels, never blocks taps */
+#fireworks-overlay{position:fixed;inset:0;z-index:60;width:100%;height:100%;pointer-events:none}
+.postcard-help{font-size:12px!important;line-height:1.55;letter-spacing:.4px!important;color:#e8fbff!important;margin:10px auto 14px!important;max-width:720px}
+.postcard-help b{color:#ffe27a}
+#postcard-mail{background:linear-gradient(105deg,#ff8a00,#ffd34e);color:#3a1600;box-shadow:0 9px 28px rgba(255,138,0,.45)}
