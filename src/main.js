@@ -191,13 +191,44 @@ for(let i=0;i<=segs;i++){
  normals.push(n);
  binormals.push(b);
 }
-function makeRibbon(){
- const positions=[],uvs=[],indices=[]; const half=5.8;
- for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i]; for(let j=0;j<=4;j++){const v=j/4*2-1; const p=c.clone().addScaledVector(b,v*half).addScaledVector(n,.02); positions.push(p.x,p.y,p.z); uvs.push(v*.5+.5,i/28);}}
+function makeRibbon(half=5.8,normalOffset=.02){
+ const positions=[],uvs=[],indices=[];
+ for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i]; for(let j=0;j<=4;j++){const v=j/4*2-1; const p=c.clone().addScaledVector(b,v*half).addScaledVector(n,normalOffset); positions.push(p.x,p.y,p.z); uvs.push(v*.5+.5,i/28);}}
  for(let i=0;i<segs;i++)for(let j=0;j<4;j++){const a=i*5+j,b=a+5;indices.push(a,a+1,b,b,a+1,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const road=new THREE.Mesh(makeRibbon(),materials.road);road.receiveShadow=true;road.castShadow=true;scene.add(road);
+/* v0.4.0 toy-track lot (original, no brand asset): cream centre guide stripe,
+   glossy orange loop rings and plastic support pillars so the suspended
+   course reads as a miniature toy set. Visual only, gameplay unchanged. */
+const toyStripe=new THREE.Mesh(makeRibbon(.34,.07),mat(0xfff3d6,.32,.08));toyStripe.receiveShadow=true;scene.add(toyStripe);
+const toyOrange=mat(0xff6a00,.24,.18),toyBlue=mat(0x1464d2,.3,.14);
+for(const loop of loopSpecs){
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(loop.r+.7,.42,10,72),toyOrange);
+ ring.position.set(loop.x+LOOP_EXIT_LATERAL/2,loop.y,loop.z);ring.rotation.y=Math.PI/2;ring.castShadow=true;scene.add(ring);
+ const inner=new THREE.Mesh(new THREE.TorusGeometry(loop.r-.55,.16,8,72),mat(0xffe9c9,.3,.1));
+ inner.position.copy(ring.position);inner.rotation.y=Math.PI/2;scene.add(inner);
+}
+{
+ const pillarGeo=new THREE.CylinderGeometry(.85,1.25,1,10);
+ const spots=[];
+ for(let i=120;i<segs-80;i+=150){
+  const c=centers[i];
+  if(loopSpecs.some(loop=>Math.abs(c.z-loop.z)<70))continue;
+  if(c.y<-2)continue;
+  spots.push(c);
+ }
+ const pillars=new THREE.InstancedMesh(pillarGeo,toyBlue,spots.length);
+ const caps=new THREE.InstancedMesh(new THREE.CylinderGeometry(2.4,2.4,.55,12),toyOrange,spots.length);
+ const d=new THREE.Object3D();
+ spots.forEach((c,i)=>{
+  const h=c.y+20;
+  d.position.set(c.x,c.y-h/2,c.z);d.scale.set(1,h,1);d.rotation.set(0,0,0);d.updateMatrix();pillars.setMatrixAt(i,d.matrix);
+  d.position.set(c.x,c.y-.45,c.z);d.scale.set(1,1,1);d.updateMatrix();caps.setMatrixAt(i,d.matrix);
+ });
+ pillars.instanceMatrix.needsUpdate=true;caps.instanceMatrix.needsUpdate=true;
+ pillars.castShadow=true;scene.add(pillars,caps);
+}
 function tubeAlong(offset,width,material){
  const radial=8,positions=[],indices=[];
  // Build rails directly from the road's sampled frames. A second spline here
@@ -358,13 +389,16 @@ function buildToyCar(color=0xff263f){
  for(const side of [-1,1]){
   add(new THREE.BoxGeometry(.12,.2,1.95),gold,side*.91,.72,0);
   for(const z of [-1.12,1.12]){
-   const tire=add(new THREE.CylinderGeometry(.43,.43,.28,20),rubber,side*1.02,.48,z);
+   const rear=z<0,r=rear?.56:.4;
+   const tire=add(new THREE.CylinderGeometry(r,r,.34,22),rubber,side*1.04,r,z);
    tire.rotation.z=Math.PI/2;
-   const hub=add(new THREE.CylinderGeometry(.22,.22,.295,16),alloy,side*1.02,.48,z);
+   const hub=add(new THREE.CylinderGeometry(r*.52,r*.52,.355,16),alloy,side*1.04,r,z);
    hub.rotation.z=Math.PI/2;
-   const cap=add(new THREE.CylinderGeometry(.09,.09,.31,12),gold,side*1.02,.48,z);
+   const cap=add(new THREE.CylinderGeometry(.1,.1,.37,12),gold,side*1.04,r,z);
    cap.rotation.z=Math.PI/2;
   }
+  const exhaust=add(new THREE.CylinderGeometry(.09,.11,.55,12),alloy,side*.62,.42,-1.95);
+  exhaust.rotation.x=Math.PI/2;
  }
  for(const x of [-.62,.62])add(new THREE.BoxGeometry(.34,.15,.12),mat(0xfff1b1,.2,.15,{emissive:0xff9b32,emissiveIntensity:1.2}),x,.72,1.79);
  add(new THREE.BoxGeometry(.46,.13,.12),mat(0xff243b,.25,.1,{emissive:0xc90022,emissiveIntensity:.8}),0,.72,-1.81);
@@ -885,7 +919,7 @@ function buildBiomeSet(id){
  scene.add(group);biomeSets[id]=group;
 }
 for(const id of ['neon','frost','canyon','emerald'])buildBiomeSet(id);
-function applyLevel(id,save=true){const t=levelThemes[id]||levelThemes.azure;selectedLevel=id;for(const [key,group] of Object.entries(biomeSets))group.visible=key===id;scene.fog.color.setHex(t.fog);scene.fog.density=t.fogDensity;skyMat.uniforms.horizon.value.setHex(t.sky[0]);skyMat.uniforms.zenith.value.setHex(t.sky[1]);waterMat.uniforms.waterA.value.setHex(t.water[0]);waterMat.uniforms.waterB.value.setHex(t.water[1]);materials.road.color.setHex(t.road);materials.rail.color.setHex(t.rail);materials.rock.color.setHex(t.rock);materials.rockDark.color.setHex(t.rock);materials.foliage.color.setHex(t.foliage);materials.leaf.color.setHex(t.leaf);materials.coral.color.setHex(t.coral);materials.gold.color.setHex(t.gold);materials.cyan.color.setHex(t.cyan);sunBall.material.color.setHex(t.sun);sun.color.setHex(t.sunLight);fill.color.setHex(t.fill);document.querySelectorAll('[data-level]').forEach(b=>b.classList.toggle('active',b.dataset.level===id));document.querySelector('.intro .eyebrow').innerHTML='<span></span> '+t.name+' · STAGE 0'+(Object.keys(levelThemes).indexOf(id)+1);if(save){try{localStorage.setItem('azure-rush-level',id);}catch(e){}}if(audioCtx&&musicPlaying&&musicLevel!==id)startMusic(id);}
+function applyLevel(id,save=true){const t=levelThemes[id]||levelThemes.azure;selectedLevel=id;for(const [key,group] of Object.entries(biomeSets))group.visible=key===id;scene.fog.color.setHex(t.fog);scene.fog.density=t.fogDensity;skyMat.uniforms.horizon.value.setHex(t.sky[0]);skyMat.uniforms.zenith.value.setHex(t.sky[1]);waterMat.uniforms.waterA.value.setHex(t.water[0]);waterMat.uniforms.waterB.value.setHex(t.water[1]);materials.road.color.setHex(t.road);materials.rail.color.setHex(0xff6a00);materials.rock.color.setHex(t.rock);materials.rockDark.color.setHex(t.rock);materials.foliage.color.setHex(t.foliage);materials.leaf.color.setHex(t.leaf);materials.coral.color.setHex(t.coral);materials.gold.color.setHex(t.gold);materials.cyan.color.setHex(t.cyan);sunBall.material.color.setHex(t.sun);sun.color.setHex(t.sunLight);fill.color.setHex(t.fill);document.querySelectorAll('[data-level]').forEach(b=>b.classList.toggle('active',b.dataset.level===id));document.querySelector('.intro .eyebrow').innerHTML='<span></span> '+t.name+' · STAGE 0'+(Object.keys(levelThemes).indexOf(id)+1);if(save){try{localStorage.setItem('azure-rush-level',id);}catch(e){}}if(audioCtx&&musicPlaying&&musicLevel!==id)startMusic(id);}
 try{const savedLevel=localStorage.getItem('azure-rush-level');if(levelThemes[savedLevel])selectedLevel=savedLevel;}catch(e){}
 applyLevel(selectedLevel,false);refreshMedalMenu();
 document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>applyLevel(b.dataset.level)));
@@ -1172,6 +1206,8 @@ function drawPostcard(){
  ctx.font='700 22px system-ui,sans-serif';ctx.fillStyle='#bff5ff';
  const date=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
  ctx.fillText((d.ghostText?d.ghostText+' · ':'')+date,64,582);
+ ctx.font='700 19px system-ui,sans-serif';ctx.fillStyle='#ffe9c9';
+ ctx.fillText('Jouer : fff3347.github.io/AZURE-RUSH · Portail : fff3347.github.io/GAME-DOCK',64,612);
  return canvas;
 }
 /* v0.3.3 postcard share fix — Outlook iOS turned the shared PNG into an
@@ -1198,15 +1234,21 @@ async function refreshPostcard(){
  $('postcard-status').textContent=blob?'Prête à partager · '+lastPostcardFile.name+' · '+Math.max(1,Math.round(blob.size/1024))+' Ko.':'Génération impossible ici · réessaie ou ferme puis rouvre la carte postale.';
  return blob;
 }
+const POSTCARD_SUBJECT='Regarde mon record !';
+const GAME_URL='https://fff3347.github.io/AZURE-RUSH/';
+const PORTAL_URL='https://fff3347.github.io/GAME-DOCK/';
+function postcardMailText(d){
+ return 'Objet : '+POSTCARD_SUBJECT+'\n\nAZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal+'\n\nJouer à AZURE RUSH : '+GAME_URL+'\nPortail GAME-DOCK : '+PORTAL_URL;
+}
 async function sharePostcard(){
  const d=postcardData();
- const text='AZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal;
+ const text=postcardMailText(d);
  // Files-only share, no title/text/url: Outlook iOS otherwise attaches an
  // empty "no_name" file. The result line goes to the clipboard instead.
  try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).catch(()=>{});}catch(e){}
  const file=(lastPostcardFile&&lastPostcardFile.size>1024)?lastPostcardFile:null;
  try{
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$('postcard-status').textContent='Carte postale partagée · texte du résultat copié.';return;}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$('postcard-status').textContent='Carte postale partagée · objet, résultat et liens copiés : colle-les dans le mail.';return;}
   throw new Error('file share unavailable');
  }catch(e){
   if(e&&e.name==='AbortError')return;
@@ -1225,6 +1267,13 @@ async function downloadPostcard(){
 $('postcard-open').addEventListener('click',async()=>{sound('click');$('postcard-panel').classList.remove('hidden');await refreshPostcard();});
 $('postcard-close').addEventListener('click',()=>$('postcard-panel').classList.add('hidden'));
 $('postcard-share').addEventListener('click',sharePostcard);
+$('postcard-mail').addEventListener('click',()=>{
+ const d=postcardData();
+ const body='AZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal+'\n\nJouer à AZURE RUSH : '+GAME_URL+'\nPortail GAME-DOCK : '+PORTAL_URL+'\n\n(PNG : bouton PARTAGER ou TÉLÉCHARGER PNG, puis joindre le fichier.)';
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(postcardMailText(d)).catch(()=>{});}catch(e){}
+ location.href='mailto:?subject='+encodeURIComponent(POSTCARD_SUBJECT)+'&body='+encodeURIComponent(body);
+ $('postcard-status').textContent='Mail ouvert avec objet et liens · joins le PNG via PARTAGER ou TÉLÉCHARGER.';
+});
 $('postcard-download').addEventListener('click',downloadPostcard);
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30){const next=Math.max(.78,renderer.getPixelRatio()*.92);renderer.setPixelRatio(next);composer.setPixelRatio(next);composer.setSize(innerWidth,innerHeight);}fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);syncVehicleVisibility(true,false);renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);syncVehicleVisibility(false,true);renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,w,h);renderer.render(scene,camera2);syncVehicleVisibility(true,true);renderer.setScissorTest(false);}else{syncVehicleVisibility(true,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();const elapsed=Math.max(.001,(now-previousCameraTime)/1000),dx=camera.position.x-previousCameraPosition.x,dy=camera.position.y-previousCameraPosition.y,dz=camera.position.z-previousCameraPosition.z;velocityBlurPass.uniforms.velocity.value.set(clamp(dx*.0025,-.012,.012),clamp((-dz*.00011+dy*.0012),-.014,.014));previousCameraPosition.copy(camera.position);previousCameraTime=now;renderer.setViewport(0,0,innerWidth,innerHeight);if(postEnabled){composer.render(dt);}else renderer.render(scene,camera);}}
 requestAnimationFrame(animate);
@@ -1247,4 +1296,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.3.2 · IDENTITÉ · FEUX MÉDAILLE · QUALITÉ · OBJECTIF · READY';
+ui.loading.textContent='V0.4.0 · PISTE JOUET · CARTE POSTALE MAIL · READY';
