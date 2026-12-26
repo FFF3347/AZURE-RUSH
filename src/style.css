@@ -116,3 +116,37 @@
 .music-credit{font-size:9px;letter-spacing:1px;color:#c5e9efb3;margin-top:10px}
 
 .campaign-progress{font-size:10px!important;letter-spacing:2px;font-weight:800;color:#8fffe4!important;margin:-12px 0 22px!important}
+
+/* v0.3.0 challenge: combo + ghost delta HUD, medals */
+.challenge-hud{position:absolute;top:86px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:none;z-index:5}
+.challenge-hud span{padding:7px 12px;border:1px solid #d5faff38;border-radius:999px;background:#082c3c99;backdrop-filter:blur(12px);font-size:10px;font-weight:900;letter-spacing:1.6px;color:#dff9ff;white-space:nowrap}
+#combo-meter{color:#ffe27a}#combo-meter.hot{color:#063044;background:linear-gradient(105deg,#ffe27a,#ffb35e);border-color:#ffe27a}
+#ghost-delta.ahead{color:#7dffb0}#ghost-delta.behind{color:#ff9d8a}
+.medal-line{font-weight:800;color:#ffe2a1!important}
+.medal-result{font-size:13px!important;font-weight:900;letter-spacing:1.4px;color:#ffe2a1!important;margin:-14px 0 18px!important}
+@media(max-width:700px){.challenge-hud{top:74px;gap:5px}.challenge-hud span{padding:6px 9px;font-size:8px;letter-spacing:1px}}
+
+/* v0.3.1 finish postcard */
+.postcard-panel{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#02131ccc;backdrop-filter:blur(14px)}
+.postcard-panel.hidden{display:none}
+.postcard-card{width:min(920px,100%);max-height:100%;overflow:auto;padding:20px;border:1px solid #d5faff45;border-radius:24px;background:linear-gradient(145deg,#082c3cf2,#061c2bf5);box-shadow:0 28px 80px #0009;text-align:center}
+.postcard-card img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 16px 44px #0008}
+.postcard-card p{font-size:11px!important;letter-spacing:1.6px;font-weight:800;color:#bff5ff!important;margin:14px 0 4px!important}
+@media(max-width:700px){.postcard-card{padding:14px;border-radius:18px}.postcard-card .menu-actions{gap:8px}.postcard-card button{flex:1 1 30%}}
+
+/* v0.3.2 quick lot: identity, objective arrow, one-button quality */
+.identity-box{margin:14px auto 4px;max-width:560px;padding:12px 14px;border:1px solid #d5faff38;border-radius:16px;background:#082c3c88;backdrop-filter:blur(12px)}
+.identity-summary{display:flex;align-items:center;justify-content:center;gap:14px;font-size:12px;font-weight:900;letter-spacing:1.6px;color:#dff9ff}
+.identity-form{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+.identity-form.hidden{display:none}
+.identity-form label{display:flex;flex-direction:column;gap:5px;font-size:9px;font-weight:900;letter-spacing:1.6px;color:#bff5ff;text-align:left}
+.identity-form input{width:180px;max-width:42vw;padding:11px 12px;border:1px solid #d5faff55;border-radius:11px;background:#041c2acc;color:#fff;font-size:16px;font-weight:700;outline:none}
+.identity-form input:focus{border-color:#ffe27a}
+.identity-actions{display:flex;gap:8px;align-items:flex-end}
+.identity-actions button{padding:11px 18px}
+.finish-identity{font-size:12px!important;font-weight:900;letter-spacing:1.8px;color:#ffe27a!important;margin:0 0 6px!important}
+.objective-arrow{position:fixed;z-index:6;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #ffe27a88;border-radius:999px;background:#082c3c99;backdrop-filter:blur(10px);color:#ffe27a;font-size:10px;font-weight:900;letter-spacing:1.2px;pointer-events:none;white-space:nowrap}
+.objective-arrow.hidden{display:none}
+#objective-icon{display:inline-block;font-size:14px;line-height:1}
+.controls-hint{line-height:1.9}
+@media(max-width:700px){.identity-form input{width:150px}.identity-box{margin-top:10px;padding:10px}.objective-arrow{font-size:9px;padding:6px 9px}}
