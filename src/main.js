@@ -387,6 +387,7 @@ function syncVehicleVisibility(p1=true,p2=false){
 function setVehicle(kind){
  selectedVehicle=['pip','car','neon','frost'].includes(kind)?kind:'pip';syncVehicleVisibility(true,gameMode==='duo');
  document.querySelectorAll('[data-vehicle]').forEach(b=>{b.classList.toggle('active',b.dataset.vehicle===selectedVehicle);b.setAttribute('aria-pressed',String(b.dataset.vehicle===selectedVehicle));});
+ try{$('identity-summary').textContent='👤 '+identityLabel();}catch(e){}
 }
 document.querySelectorAll('[data-vehicle]').forEach(b=>b.addEventListener('click',()=>setVehicle(b.dataset.vehicle)));
 
@@ -750,11 +751,14 @@ const fireworkPoints=new THREE.Points(fireworkGeometry,fireworkMaterial);firewor
 const fireworkPoints2=fireworkPoints.clone();camera2.add(fireworkPoints2);
 const fireworkPalette=[0xff315f,0xffd84a,0x52f7ff,0xffffff,0xb66bff,0x63ff9c,0xff8a35];
 let fireworkBursts=[],fireworksRunning=false,fireworkClock=0,fireworkCursor=0;
-function launchFireworks(){
+const MEDAL_FIREWORKS={1:[0xd98a4a,0xffb35e,0xfff1d0,0xb66bff],2:[0xe8f4ff,0x9fd8ff,0xffffff,0x52f7ff],3:[0xffd84a,0xffe27a,0xffffff,0xff8a35]};
+function launchFireworks(medal=3){
+ // Medal-tinted, short and non-blocking: results buttons stay usable.
  fireworksRunning=true;fireworkClock=0;fireworkBursts=[];
+ const palette=MEDAL_FIREWORKS[medal]||fireworkPalette;
  for(let b=0;b<7;b++){
   const center=new THREE.Vector3((b-3)*3.5,1.5+(b%2)*3,-19);
-  fireworkBursts.push({at:.16+b*.32,center,color:new THREE.Color(fireworkPalette[b%fireworkPalette.length])});
+  fireworkBursts.push({at:.12+b*.26,center,color:new THREE.Color(palette[b%palette.length])});
  }
  fireworkCursor=0;fireworkLife.fill(0);fireworkGeometry.setDrawRange(0,FIREWORK_COUNT);
 }
@@ -821,6 +825,33 @@ const MEDALS=[{icon:'○',name:'AUCUNE MÉDAILLE'},{icon:'🥉',name:'BRONZE'},{
 function medalFor(elapsed,rings){return rings>=25&&elapsed<170?3:(rings>=18||elapsed<175)?2:1;}
 function storedMedal(level){try{return Math.min(3,Math.max(0,Number(localStorage.getItem('azure-rush-medal-'+level))||0));}catch(e){return 0;}}
 function refreshMedalMenu(){document.querySelectorAll('[data-medal]').forEach(el=>{const m=storedMedal(el.dataset.medal);el.textContent=MEDALS[m].icon+' '+(m?MEDALS[m].name:'Aucune médaille');});}
+/* v0.3.2 identity — pseudo + vehicle name, zero friction: shown at first
+   launch, Passer always visible, editable later from the menu, carried to
+   results, the ghost record and the finish postcard. Local only. */
+const VEHICLE_LABELS={pip:'PIP',car:'TOY RACER',neon:'NEON GT',frost:'FROST BUGGY'};
+let identity={pseudo:'',vehicle:'',skipped:false};
+try{const savedIdentity=JSON.parse(localStorage.getItem('azure-rush-identity')||'null');if(savedIdentity)identity={pseudo:String(savedIdentity.pseudo||'').slice(0,18),vehicle:String(savedIdentity.vehicle||'').slice(0,22),skipped:!!savedIdentity.skipped};}catch(e){}
+const pilotName=()=>identity.pseudo.trim()||'PILOTE';
+const vehicleName=()=>identity.vehicle.trim()||VEHICLE_LABELS[selectedVehicle]||'PIP';
+const identityLabel=()=>pilotName()+' · '+vehicleName();
+function refreshIdentityUI(openForm=false){
+ $('identity-summary').textContent='👤 '+identityLabel();
+ $('identity-pseudo').value=identity.pseudo;$('identity-vehicle').value=identity.vehicle;
+ const show=openForm||(!identity.pseudo&&!identity.vehicle&&!identity.skipped);
+ $('identity-form').classList.toggle('hidden',!show);
+ $('identity-edit').classList.toggle('hidden',show);
+}
+function saveIdentity(skipped=false){
+ identity={pseudo:$('identity-pseudo').value.trim().slice(0,18),vehicle:$('identity-vehicle').value.trim().slice(0,22),skipped};
+ try{localStorage.setItem('azure-rush-identity',JSON.stringify(identity));}catch(e){}
+ refreshIdentityUI(false);showToast('👤 '+identityLabel());
+}
+$('identity-save').addEventListener('click',()=>saveIdentity(false));
+$('identity-skip').addEventListener('click',()=>saveIdentity(true));
+$('identity-edit').addEventListener('click',()=>{refreshIdentityUI(true);$('identity-pseudo').focus();});
+for(const id of ['identity-pseudo','identity-vehicle'])$(id).addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')saveIdentity(false);});
+refreshIdentityUI(false);
+let ghostIdentity='';
 function ghostDeltaSeconds(){
  if(!ghostPlayback.length)return null;
  // Time at which the ghost reached the player's current progress (binary
@@ -894,9 +925,9 @@ function readControls(player){
 addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gamepad.id||'GAMEPAD')));
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
-function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel)||localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.visualJump=0;st.visualRoll=0;st.visualPitch=0;st.visualLean=0;st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.combo=0;st.comboTimer=0;st.bestCombo=0;st.collisions=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');ui.challengeHud.classList.toggle('hidden',gameMode!=='solo');audioInit();audioCtx?.resume();if(!muted)startMusic(selectedLevel);showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':(ghostPlayback.length?'👻 FANTÔME · RECORD '+ghostBestTime.toFixed(2)+' S À BATTRE':'👻 PREMIÈRE COURSE · CRÉE TON FANTÔME'));}
+function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel)||localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;ghostIdentity=[saved.pilot,saved.vehicleName].filter(Boolean).join(' · ');}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.visualJump=0;st.visualRoll=0;st.visualPitch=0;st.visualLean=0;st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.combo=0;st.comboTimer=0;st.bestCombo=0;st.collisions=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');ui.challengeHud.classList.toggle('hidden',gameMode!=='solo');$('objective-arrow').classList.add('hidden');audioInit();audioCtx?.resume();if(!muted)startMusic(selectedLevel);showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':(ghostPlayback.length?'👻 FANTÔME'+(ghostIdentity?' DE '+ghostIdentity:'')+' · RECORD '+ghostBestTime.toFixed(2)+' S À BATTRE':'👻 PREMIÈRE COURSE · CRÉE TON FANTÔME, '+pilotName()));}
 function pause(){if(state.mode==='playing'){state.mode='paused';stopMusic(.35);engineUpdate(0);ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)startMusic(selectedLevel,.7);ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');}}
-function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');ui.challengeHud.classList.add('hidden');refreshMedalMenu();$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
+function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');ui.challengeHud.classList.add('hidden');$('objective-arrow').classList.add('hidden');refreshMedalMenu();refreshIdentityUI(false);$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.hasAttribute('data-control')&&b.id!=='sound-toggle'&&b.id!=='analog-stick'){audioInit();sound('ui');}});
 $('pause-game').addEventListener('click',pause);ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('pause-main-menu').addEventListener('click',returnToMainMenu);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
 $('next-level').addEventListener('click',()=>{const next=CAMPAIGN[CAMPAIGN.indexOf(selectedLevel)+1];if(next){applyLevel(next);reset(gameMode);}else returnToMainMenu();});
@@ -955,13 +986,16 @@ function applyQuality(mode,save=true){
  composer.setPixelRatio(Math.min(devicePixelRatio,activePixelRatio));composer.setSize(innerWidth,innerHeight);
  particleGeo.setDrawRange(0,p.particles);waterMat.uniforms.time.needsUpdate=true;clouds.visible=p.clouds;scene.fog.density=p.fog;
  document.querySelectorAll('[data-quality]').forEach(btn=>btn.classList.toggle('active',btn.dataset.quality===mode));
+ const cycleBtn=$('quality-cycle');if(cycleBtn)cycleBtn.textContent='QUALITÉ · '+({auto:'AUTO',eco:'FLUIDITÉ',high:'BEAUTÉ'}[mode]||'AUTO');
  ui.settingsDevice.textContent='APPAREIL DÉTECTÉ : '+deviceInfo.kind.toUpperCase()+' · '+deviceInfo.cores+' CŒURS';
- ui.settingsDescription.textContent=(mode==='auto'?'Automatique · ': 'Profil '+mode.toUpperCase()+' · ')+p.description;
+ ui.settingsDescription.textContent=(mode==='auto'?'Automatique · ':mode==='eco'?'Fluidité · ':'Beauté · ')+p.description;
  if(save){try{localStorage.setItem('azure-rush-quality',mode);}catch(e){}}
 }
-try{const saved=localStorage.getItem('azure-rush-quality');if(['auto','eco','balanced','high'].includes(saved))qualityMode=saved;}catch(e){}
+try{const saved=localStorage.getItem('azure-rush-quality');if(['auto','eco','high'].includes(saved))qualityMode=saved;else if(saved==='balanced')qualityMode='auto';}catch(e){}
 applyQuality(qualityMode,false);
 document.querySelectorAll('[data-quality]').forEach(btn=>btn.addEventListener('click',()=>applyQuality(btn.dataset.quality)));
+const QUALITY_ORDER=['auto','eco','high'];
+$('quality-cycle').addEventListener('click',()=>{const next=QUALITY_ORDER[(QUALITY_ORDER.indexOf(qualityMode)+1)%QUALITY_ORDER.length];applyQuality(next);showToast('QUALITÉ · '+({auto:'AUTO',eco:'FLUIDITÉ',high:'BEAUTÉ'}[next]));});
 function openSettings(){if(state.mode==='playing')pause();ui.settings.classList.remove('hidden');}
 function closeSettings(){ui.settings.classList.add('hidden');}
 $('settings-open').addEventListener('click',openSettings);$('pause-settings').addEventListener('click',openSettings);$('settings-close').addEventListener('click',closeSettings);$('settings-reset').addEventListener('click',()=>applyQuality('auto'));
@@ -1012,6 +1046,29 @@ function poseRacer(st,player,cam,dt,time,playerIndex=0){const u=clamp(st.u,0,.99
  st.visualLean=lerp(st.visualLean??0,clamp(-st.velocity*.018,-.22,.22),1-Math.exp(-dt*6));
  st.visualPitch=lerp(st.visualPitch??0,clamp(-st.jumpV*.012,-.24,.28),1-Math.exp(-dt*6.5));
  player.rotateY(st.visualRoll);player.rotateZ(st.visualLean);player.rotateX(st.visualPitch);const target=f.p.clone().addScaledVector(f.n,4.5).addScaledVector(f.t,-10.5).addScaledVector(f.b,st.lateral*.42);cam.position.lerp(target,1-Math.exp(-dt*3.6));cam.up.lerp(f.n,1-Math.exp(-dt*4));const look=f.p.clone().addScaledVector(f.t,19+st.speed*.12).addScaledVector(f.n,2.3);cam.lookAt(look);cam.up.normalize();cam.fov=lerp(cam.fov,62+Math.min(18,Math.max(0,st.speed-30)*.48),1-Math.exp(-dt*2.8));cam.updateProjectionMatrix();return f;}
+function updateObjectiveArrow(){
+ const el=$('objective-arrow');
+ if(gameMode!=='solo'||state.mode!=='playing'||state.finished){el.classList.add('hidden');return;}
+ let targetU=FINISH_U,targetLateral=0,label='🏁';
+ if(selectedChallenge==='ringhunt'&&state.rings<25){
+  const next=rings.filter(r=>r.active&&r.u>state.u+.001).sort((a,b)=>a.u-b.u)[0];
+  if(next){targetU=next.u;targetLateral=next.lateral;label='◇';}
+ }
+ const f=at(targetU),world=f.p.clone().addScaledVector(f.b,targetLateral).addScaledVector(f.n,2.5);
+ const projected=world.clone().project(camera);
+ const behind=projected.z>1;
+ let x=(projected.x*.5+.5)*innerWidth,y=(-projected.y*.5+.5)*innerHeight;
+ if(behind){x=innerWidth-x;y=innerHeight;}
+ const marginX=64,topY=118,bottomY=Math.max(topY+40,innerHeight-150);
+ if(!behind&&x>marginX&&x<innerWidth-marginX&&y>topY&&y<bottomY){el.classList.add('hidden');return;}
+ const cx=clamp(x,marginX,innerWidth-marginX),cy=clamp(y,topY,bottomY);
+ const angle=Math.atan2(y-innerHeight/2,x-innerWidth/2);
+ el.classList.remove('hidden');
+ el.style.left=cx+'px';el.style.top=cy+'px';
+ $('objective-icon').style.transform='rotate('+angle+'rad)';
+ const meters=Math.max(0,Math.round((targetU-state.u)*trackLength));
+ $('objective-distance').textContent=label+' '+meters+' M';
+}
 function update(dt,time){
  boostEffectIntensity=0;
  updateFireworks(dt);
@@ -1030,7 +1087,7 @@ function update(dt,time){
   for(const r of ramps){for(let pi=0;pi<(gameMode==='duo'?2:1);pi++){const st=pi===0?state:state2,flag=pi===0?'used1':'used2';if(gameMode==='solo'?r.used:r[flag])continue;if(st.prevU<r.u&&st.u>=r.u&&Math.abs(r.lane-st.lateral)<5.5&&st.jump<2.2){if(gameMode==='solo')r.used=true;else r[flag]=true;st.jumpV=Math.max(st.jumpV,Math.min(18,15+st.speed*.045));st.jump=Math.max(st.jump,.04);const rampAward=awardCombo(st,75);showToast('TREMPLIN · FIGURE +'+rampAward+(comboMultiplier(st)>1?' · COMBO ×'+comboMultiplier(st):''));sound('ramp');}}}
   state.shake=Math.max(0,state.shake-dt*1.8);state2.shake=Math.max(0,state2.shake-dt*1.8);state.tumble=Math.max(0,state.tumble-dt);state2.tumble=Math.max(0,state2.tumble-dt);
   if(state.finished&&(gameMode==='solo'||state2.finished)){
-   if(finishCelebration.timer<0){finishCelebration.timer=1.5;launchFireworks();}
+   if(finishCelebration.timer<0){finishCelebration.timer=1.2;launchFireworks(gameMode==='solo'?medalFor(state.elapsed,state.rings):3);}
    else if(!finishCelebration.shown){
     finishCelebration.timer-=dt;
     if(finishCelebration.timer<=0){
@@ -1041,7 +1098,7 @@ function update(dt,time){
      $('campaign-progress').textContent='CAMPAGNE · STAGE '+(stageIndex+1)+'/'+CAMPAIGN.length+' · '+levelThemes[selectedLevel].name+(nextLevel?' → '+levelThemes[nextLevel].name:' · TERMINÉE 🏆');
      $('next-level').textContent=nextLevel?('NIVEAU SUIVANT · '+levelThemes[nextLevel].name+' ↗'):'CAMPAGNE TERMINÉE · MENU ↗';
      if(gameMode==='solo'){
-      const previousGhostTime=ghostBestTime,newRecord=state.elapsed<previousGhostTime;try{if(newRecord&&ghostSamples.length>2)localStorage.setItem('azure-rush-ghost-'+selectedLevel,JSON.stringify({elapsed:state.elapsed,samples:ghostSamples}));}catch(e){}
+      const previousGhostTime=ghostBestTime,newRecord=state.elapsed<previousGhostTime;try{if(newRecord&&ghostSamples.length>2)localStorage.setItem('azure-rush-ghost-'+selectedLevel,JSON.stringify({elapsed:state.elapsed,samples:ghostSamples,pilot:pilotName(),vehicleName:vehicleName()}));}catch(e){}
       const key='azure-rush-best-'+selectedLevel+'-'+selectedChallenge;let best=0;try{best=Number(localStorage.getItem(key))||0;if(!best||state.elapsed<best){localStorage.setItem(key,String(state.elapsed));best=state.elapsed;}}catch(e){}
       const objective=selectedChallenge==='ringhunt'?(state.rings>=25?'OBJECTIF ATTEINT':'OBJECTIF : 25 RINGS · '+state.rings+'/25'):selectedChallenge==='time'?'CHRONO · '+state.elapsed.toFixed(2)+' S':'RECORD · '+best.toFixed(2)+' S';
       const rank=state.rings>=25&&state.elapsed<170?'S':state.rings>=18?'A':state.rings>=10?'B':'C';
@@ -1051,8 +1108,8 @@ function update(dt,time){
       const ghostText=!Number.isFinite(previousGhostTime)?'👻 FANTÔME CRÉÉ · '+state.elapsed.toFixed(2)+' S':newRecord?'👻 NOUVEAU RECORD · −'+(previousGhostTime-state.elapsed).toFixed(2)+' S SUR TON FANTÔME':'👻 FANTÔME DEVANT · +'+(state.elapsed-previousGhostTime).toFixed(2)+' S';
       const nextMedal=medal===1?' · PROCHAIN ARGENT : 18 RINGS OU < 175 S':medal===2?' · PROCHAIN OR : 25 RINGS + < 170 S':'';
       $('medal-result').textContent=MEDALS[medal].icon+' MÉDAILLE '+MEDALS[medal].name+(medal>previousMedal?' · NOUVELLE !':'')+nextMedal;
-      lastPostcardResult={level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:stageIndex+1,score:state.score,rings:state.rings,elapsed:state.elapsed,rank,medal:MEDALS[medal].name,medalIcon:MEDALS[medal].icon,bestCombo:state.bestCombo,comboMultiplier:comboMultiplier({combo:state.bestCombo}),ghostText};ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective+' · MEILLEUR COMBO ×'+comboMultiplier({combo:state.bestCombo})+' ('+state.bestCombo+') · '+ghostText;
-     }else{$('medal-result').textContent='';lastPostcardResult={level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:stageIndex+1,score:Math.max(state.score,state2.score),rings:Math.max(state.rings,state2.rings),elapsed:Math.max(state.elapsed,state2.elapsed),rank:winner,medal:'DUO',medalIcon:'🏁',bestCombo:Math.max(state.bestCombo,state2.bestCombo),comboMultiplier:comboMultiplier({combo:Math.max(state.bestCombo,state2.bestCombo)}),ghostText:winner+' GAGNE · '+state.score+' / '+state2.score+' PTS'};ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';}
+      $('finish-identity').textContent='👤 '+identityLabel();lastPostcardResult={pilot:pilotName(),vehicleName:vehicleName(),level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:stageIndex+1,score:state.score,rings:state.rings,elapsed:state.elapsed,rank,medal:MEDALS[medal].name,medalIcon:MEDALS[medal].icon,bestCombo:state.bestCombo,comboMultiplier:comboMultiplier({combo:state.bestCombo}),ghostText};ui.final.textContent='RANG '+rank+' · '+state.score.toLocaleString('fr-FR')+' PTS · '+state.rings+' RINGS · '+state.elapsed.toFixed(2)+' S · '+objective+' · MEILLEUR COMBO ×'+comboMultiplier({combo:state.bestCombo})+' ('+state.bestCombo+') · '+ghostText;
+     }else{$('medal-result').textContent='';$('finish-identity').textContent='👤 '+identityLabel();lastPostcardResult={pilot:pilotName(),vehicleName:vehicleName(),level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:stageIndex+1,score:Math.max(state.score,state2.score),rings:Math.max(state.rings,state2.rings),elapsed:Math.max(state.elapsed,state2.elapsed),rank:winner,medal:'DUO',medalIcon:'🏁',bestCombo:Math.max(state.bestCombo,state2.bestCombo),comboMultiplier:comboMultiplier({combo:Math.max(state.bestCombo,state2.bestCombo)}),ghostText:winner+' GAGNE · '+state.score+' / '+state2.score+' PTS'};ui.final.textContent=winner+' GAGNE · '+state.score+' / '+state2.score+' PTS';}
     }
    }
   }
@@ -1070,6 +1127,7 @@ function update(dt,time){
  r.mesh.scale.setScalar(1+Math.sin(time*2+r.phase)*.035);
 }
  sky.position.copy(camera.position);
+ updateObjectiveArrow();
  ui.rings.textContent=String(state.rings).padStart(3,'0');ui.speed.textContent=String(Math.round(state.speed*3.6)).padStart(3,'0');ui.boost.style.width=state.boost+'%';
  ui.p1Speed.textContent=Math.round(state.speed*3.6)+' KM/H';ui.p2Speed.textContent=Math.round(state2.speed*3.6)+' KM/H';ui.p1Rings.textContent=state.rings+' RINGS';ui.p2Rings.textContent=state2.rings+' RINGS';
  if(gameMode==='solo'){const mult=comboMultiplier(state);ui.comboMeter.textContent=state.combo>0?'COMBO ×'+mult+' · '+state.combo+' · '+Math.max(0,state.comboTimer).toFixed(1)+' S':'COMBO ×1';ui.comboMeter.classList.toggle('hot',mult>=3);const gd=state.mode==='playing'?ghostDeltaSeconds():null;if(gd===null){ui.ghostDelta.textContent='👻 FANTÔME À CRÉER';ui.ghostDelta.className='';}else{ui.ghostDelta.textContent='👻 '+(gd>=0?'+':'−')+Math.abs(gd).toFixed(2)+' S';ui.ghostDelta.className=gd>=0?'ahead':'behind';}}
@@ -1086,7 +1144,7 @@ const POSTCARD_THEMES={azure:['#8fe8f2','#1689c9','#ff765f'],neon:['#3b1d78','#0
 function postcardData(){
  if(lastPostcardResult)return lastPostcardResult;
  const medal=medalFor(state.elapsed,state.rings);
- return {level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:CAMPAIGN.indexOf(selectedLevel)+1,score:state.score,rings:state.rings,elapsed:state.elapsed,rank:'—',medal:MEDALS[medal].name,medalIcon:MEDALS[medal].icon,bestCombo:state.bestCombo,comboMultiplier:comboMultiplier({combo:state.bestCombo}),ghostText:''};
+ return {pilot:pilotName(),vehicleName:vehicleName(),level:selectedLevel,levelName:levelThemes[selectedLevel].name,stage:CAMPAIGN.indexOf(selectedLevel)+1,score:state.score,rings:state.rings,elapsed:state.elapsed,rank:'—',medal:MEDALS[medal].name,medalIcon:MEDALS[medal].icon,bestCombo:state.bestCombo,comboMultiplier:comboMultiplier({combo:state.bestCombo}),ghostText:''};
 }
 function drawPostcard(){
  const d=postcardData(),canvas=document.createElement('canvas');canvas.width=1200;canvas.height=630;
@@ -1106,6 +1164,7 @@ function drawPostcard(){
  ctx.save();ctx.translate(1018,58);ctx.rotate(.06);ctx.fillStyle='#fff8e8';ctx.fillRect(0,0,126,150);ctx.strokeStyle=colors[2];ctx.setLineDash([7,6]);ctx.lineWidth=3;ctx.strokeRect(8,8,110,134);ctx.setLineDash([]);ctx.fillStyle=colors[1];ctx.font='900 58px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('A',63,76);ctx.font='800 17px system-ui,sans-serif';ctx.fillText('AZURE',63,106);ctx.fillText('RUSH',63,128);ctx.restore();
  ctx.textAlign='left';ctx.fillStyle='#ffffff';ctx.font='900 34px system-ui,sans-serif';ctx.fillText('AZURE RUSH',64,92);
  ctx.font='800 19px system-ui,sans-serif';ctx.fillStyle='#c9f7ff';ctx.fillText('CARTE POSTALE · STAGE '+d.stage+'/5',64,124);
+ ctx.font='800 24px system-ui,sans-serif';ctx.fillStyle='#ffffff';ctx.fillText('👤 '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP'),64,162);
  ctx.font='900 82px system-ui,sans-serif';ctx.fillStyle='#ffffff';ctx.fillText(d.levelName,60,438);
  ctx.font='900 38px system-ui,sans-serif';ctx.fillStyle='#ffe27a';ctx.fillText(d.medalIcon+' MÉDAILLE '+d.medal+' · RANG '+d.rank,64,492);
  ctx.font='800 30px system-ui,sans-serif';ctx.fillStyle='#ffffff';
@@ -1131,7 +1190,7 @@ function refreshPostcard(){
 async function sharePostcard(){
  const blob=lastPostcardBlob||await refreshPostcard(),d=postcardData();
  const file=blob?new File([blob],'azure-rush-'+d.level+'-carte-postale.png',{type:'image/png'}):null;
- const text='AZURE RUSH · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal;
+ const text='AZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal;
  try{
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'AZURE RUSH — carte postale',text});$('postcard-status').textContent='Carte postale partagée.';return;}
   if(navigator.share){await navigator.share({title:'AZURE RUSH — carte postale',text,url:location.href});$('postcard-status').textContent='Lien partagé · image téléchargeable ci-dessous.';return;}
@@ -1168,4 +1227,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.3.1 · CARTE POSTALE · FANTÔME · MÉDAILLES · COMBOS · READY';
+ui.loading.textContent='V0.3.2 · IDENTITÉ · FEUX MÉDAILLE · QUALITÉ · OBJECTIF · READY';

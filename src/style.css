@@ -133,3 +133,20 @@
 .postcard-card img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 16px 44px #0008}
 .postcard-card p{font-size:11px!important;letter-spacing:1.6px;font-weight:800;color:#bff5ff!important;margin:14px 0 4px!important}
 @media(max-width:700px){.postcard-card{padding:14px;border-radius:18px}.postcard-card .menu-actions{gap:8px}.postcard-card button{flex:1 1 30%}}
+
+/* v0.3.2 quick lot: identity, objective arrow, one-button quality */
+.identity-box{margin:14px auto 4px;max-width:560px;padding:12px 14px;border:1px solid #d5faff38;border-radius:16px;background:#082c3c88;backdrop-filter:blur(12px)}
+.identity-summary{display:flex;align-items:center;justify-content:center;gap:14px;font-size:12px;font-weight:900;letter-spacing:1.6px;color:#dff9ff}
+.identity-form{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+.identity-form.hidden{display:none}
+.identity-form label{display:flex;flex-direction:column;gap:5px;font-size:9px;font-weight:900;letter-spacing:1.6px;color:#bff5ff;text-align:left}
+.identity-form input{width:180px;max-width:42vw;padding:11px 12px;border:1px solid #d5faff55;border-radius:11px;background:#041c2acc;color:#fff;font-size:16px;font-weight:700;outline:none}
+.identity-form input:focus{border-color:#ffe27a}
+.identity-actions{display:flex;gap:8px;align-items:flex-end}
+.identity-actions button{padding:11px 18px}
+.finish-identity{font-size:12px!important;font-weight:900;letter-spacing:1.8px;color:#ffe27a!important;margin:0 0 6px!important}
+.objective-arrow{position:fixed;z-index:6;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #ffe27a88;border-radius:999px;background:#082c3c99;backdrop-filter:blur(10px);color:#ffe27a;font-size:10px;font-weight:900;letter-spacing:1.2px;pointer-events:none;white-space:nowrap}
+.objective-arrow.hidden{display:none}
+#objective-icon{display:inline-block;font-size:14px;line-height:1}
+.controls-hint{line-height:1.9}
+@media(max-width:700px){.identity-form input{width:150px}.identity-box{margin-top:10px;padding:10px}.objective-arrow{font-size:9px;padding:6px 9px}}
