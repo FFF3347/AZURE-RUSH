@@ -1174,33 +1174,53 @@ function drawPostcard(){
  ctx.fillText((d.ghostText?d.ghostText+' · ':'')+date,64,582);
  return canvas;
 }
-function refreshPostcard(){
+/* v0.3.3 postcard share fix — Outlook iOS turned the shared PNG into an
+   empty "no_name" attachment when files were shared together with title+text.
+   The File is now prebuilt and validated (non-empty PNG, explicit ASCII
+   filename) as soon as the preview is ready, shared files-only inside the
+   tap gesture, with an automatic download fallback. */
+let lastPostcardFile=null;
+function postcardFileName(d){const level=String((d&&d.level)||'azure').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'azure';return 'azure-rush-'+level+'-carte-postale.png';}
+function canvasPngBlob(canvas){
  return new Promise(resolve=>{
-  const canvas=drawPostcard();
-  canvas.toBlob(blob=>{
-   lastPostcardBlob=blob;
-   if(lastPostcardUrl)URL.revokeObjectURL(lastPostcardUrl);
-   lastPostcardUrl=blob?URL.createObjectURL(blob):canvas.toDataURL('image/png');
-   $('postcard-preview').src=lastPostcardUrl;
-   $('postcard-status').textContent=blob?'Prête à partager · PNG 1200 × 630.':'Aperçu prêt · partage indisponible, téléchargement possible.';
-   resolve(blob);
-  },'image/png');
+  const fallback=()=>{try{const bin=atob(canvas.toDataURL('image/png').split(',')[1]||'');const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);resolve(bytes.length>1024?new Blob([bytes],{type:'image/png'}):null);}catch(e){resolve(null);}};
+  try{canvas.toBlob(blob=>{if(blob&&blob.size>1024)resolve(blob.type==='image/png'?blob:new Blob([blob],{type:'image/png'}));else fallback();},'image/png');}catch(e){fallback();}
  });
 }
+async function refreshPostcard(){
+ let blob=await canvasPngBlob(drawPostcard());
+ if(!blob)blob=await canvasPngBlob(drawPostcard());
+ lastPostcardBlob=blob;
+ lastPostcardFile=blob?new File([blob],postcardFileName(postcardData()),{type:'image/png',lastModified:Date.now()}):null;
+ if(lastPostcardUrl&&lastPostcardUrl.startsWith('blob:'))URL.revokeObjectURL(lastPostcardUrl);
+ lastPostcardUrl=blob?URL.createObjectURL(blob):'';
+ if(lastPostcardUrl)$('postcard-preview').src=lastPostcardUrl;
+ $('postcard-status').textContent=blob?'Prête à partager · '+lastPostcardFile.name+' · '+Math.max(1,Math.round(blob.size/1024))+' Ko.':'Génération impossible ici · réessaie ou ferme puis rouvre la carte postale.';
+ return blob;
+}
 async function sharePostcard(){
- const blob=lastPostcardBlob||await refreshPostcard(),d=postcardData();
- const file=blob?new File([blob],'azure-rush-'+d.level+'-carte-postale.png',{type:'image/png'}):null;
+ const d=postcardData();
  const text='AZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal;
+ // Files-only share, no title/text/url: Outlook iOS otherwise attaches an
+ // empty "no_name" file. The result line goes to the clipboard instead.
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).catch(()=>{});}catch(e){}
+ const file=(lastPostcardFile&&lastPostcardFile.size>1024)?lastPostcardFile:null;
  try{
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'AZURE RUSH — carte postale',text});$('postcard-status').textContent='Carte postale partagée.';return;}
-  if(navigator.share){await navigator.share({title:'AZURE RUSH — carte postale',text,url:location.href});$('postcard-status').textContent='Lien partagé · image téléchargeable ci-dessous.';return;}
-  throw new Error('share unavailable');
- }catch(e){if(e&&e.name==='AbortError')return;$('postcard-status').textContent='Partage natif indisponible ici · utilise TÉLÉCHARGER PNG.';}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$('postcard-status').textContent='Carte postale partagée · texte du résultat copié.';return;}
+  throw new Error('file share unavailable');
+ }catch(e){
+  if(e&&e.name==='AbortError')return;
+  $('postcard-status').textContent='Partage du fichier indisponible ici · téléchargement du PNG lancé.';
+  await downloadPostcard();
+ }
 }
 async function downloadPostcard(){
- const blob=lastPostcardBlob||await refreshPostcard(),d=postcardData();
- const a=document.createElement('a');a.href=lastPostcardUrl;a.download='azure-rush-'+d.level+'-carte-postale.png';document.body.appendChild(a);a.click();a.remove();
- $('postcard-status').textContent='PNG téléchargé.';
+ const blob=(lastPostcardBlob&&lastPostcardBlob.size>1024)?lastPostcardBlob:await refreshPostcard();
+ if(!blob){$('postcard-status').textContent='PNG impossible à générer ici · réessaie.';return;}
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=postcardFileName(postcardData());document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),4000);
+ $('postcard-status').textContent='PNG téléchargé · '+a.download+' · '+Math.max(1,Math.round(blob.size/1024))+' Ko.';
 }
 $('postcard-open').addEventListener('click',async()=>{sound('click');$('postcard-panel').classList.remove('hidden');await refreshPostcard();});
 $('postcard-close').addEventListener('click',()=>$('postcard-panel').classList.add('hidden'));
