@@ -59,13 +59,20 @@ La correspondance dépend du navigateur et du profil standard exposé par le pil
 - **Circuit** : distance augmentée de 200 % (environ 3 fois la longueur initiale), quatre loopings verticaux et virages amples.
 - **Tremplins** : 12 rampes réparties sur le parcours, élargies à 11,45 unités pour couvrir presque toute la largeur de piste (11,6 unités). Elles déclenchent une impulsion de saut au franchissement.
 - **Obstacles** : les anciens carrés rouges sont remplacés par 54 amas de rochers irréguliers. Leur échelle globale a été portée à 1,55 (soit +55 %), sans modifier les règles de collision.
-- **Finale** : feu d'artifice multicolore en premier plan, avec bruitages d'explosion synchronisés (désactivables avec le son).
+- **Finale** : feux d'artifice restaurés en v0.5.0, en overlay plein écran aux couleurs de la médaille, relancés à l'affichage des résultats, avec bruitages d'explosion synchronisés (désactivables avec le son).
 - **Environnements** : bâtiments néon, cristaux glacés, arches rocheuses ou colonnes de ruines sont ajoutés selon le circuit.
 - **Niveaux** : Azure Coast, Neon Bay, Frostline, Red Canyon et Emerald Ruins. Les niveaux proposent cinq ambiances visuelles ; leurs tracés ne sont pas encore cinq circuits indépendants.
+
+## v0.5.0 — piste jouet, partage et version
+
+- **Piste jouet orange pleine** : piste entièrement orange plastique brillant, murs latéraux relevés, rails jaunes épais, connecteurs de segments colorés, portiques booster mécaniques, blocs et crayons géants. **TOY RACER est le véhicule par défaut.**
+- **Carte postale — MAIL + PNG** : à l'écran de résultats, le bouton principal envoie en un tap un mail avec la carte postale PNG en pièce jointe, objet « Regarde mon record ! », résultat et liens vers le jeu et le portail GAME-DOCK. Replis : MAIL OBJET + LIENS (mailto) et PNG SEUL.
+- **Badge de version** : le menu affiche « V0.5.0 · PISTE JOUET ORANGE · MAIL + FEUX » ; un contrôle anti-cache (`version.json`) recharge une fois la page si Safari/Pages sert un ancien build.
+- **Musique** : les 5 pistes Mikael Hellman sont hébergées dans le dépôt ; si un MP3 est absent ou illisible, une musique de secours WebAudio prend le relais automatiquement.
 
 ## Dépannage rapide
 
 1. Vérifier que la course a bien démarré (les commandes ne pilotent pas le menu).
 2. Sur mobile, vérifier que les commandes tactiles sont visibles au bas de l'écran.
 3. Sur PC, vérifier que la manette apparaît dans les paramètres de contrôleurs du navigateur/du système.
-4. Après une publication, recharger complètement la page pour récupérer les derniers fichiers.
+4. Après une publication, fermer l'ancien onglet puis recharger complètement la page, et vérifier le badge de version au menu (V0.5.0) pour récupérer les derniers fichiers.

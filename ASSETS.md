@@ -14,7 +14,7 @@ ambientCG confirms that its assets are released under CC0, including commercial 
 
 Five recorded tracks, one per stage, self-hosted in `public/assets/audio/` as
 320 kb/s stereo MP3 (44.1 kHz), downloaded once from the artist's official MP3
-host. No runtime download, no procedural/chiptune music. Integrated loudness
+host. No runtime download. Verified present in the remote repository on 2026-12-26 (5 MP3 in `public/assets/audio/`, the HDRI, 9 PBR maps and 5 woff2 fonts). If a track is missing or unreadable, a WebAudio fallback soundtrack plays instead (added in v0.4.1) so the game is never silent; it is a safety net, not the intended soundtrack. Integrated loudness
 is matched across tracks (about −14.5 LUFS each). Playback starts from the
 player's Start action, skips each track's quiet intro, loops, pauses/resumes
 with the game, follows the sound toggle, and crossfades (fade out, then fade
@@ -36,7 +36,7 @@ in) when the stage changes. The credit line is displayed in the game menu.
 
 ## Sound effects
 
-The sea-wind bed, engine loop, jump, boost, pickup and collision cues remain generated at runtime with WebAudio. These are sound effects, not the music soundtrack.
+The sea-wind bed, engine loop, jump, boost, pickup, collision and finish-fireworks explosion cues remain generated at runtime with WebAudio. These are sound effects, not the music soundtrack.
 
 ## HDRI environment — Poly Haven (CC0 1.0)
 
