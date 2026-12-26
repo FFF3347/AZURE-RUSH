@@ -77,7 +77,7 @@ sunBall.position.set(-145,105,-260); scene.add(sunBall);
 
 const mat = (color,roughness=.7,metalness=0,extra={}) => new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
 const materials = {
-  road:mat(0x263e48,.72,.12), edge:mat(0x9bd5ca,.52,.22), rail:mat(0xffb35e,.3,.68),
+  road:new THREE.MeshPhysicalMaterial({color:0xff6a00,roughness:.24,metalness:.04,clearcoat:.85,clearcoatRoughness:.18}), edge:mat(0x9bd5ca,.52,.22), rail:mat(0xffb35e,.3,.68),
   rock:mat(0x547f78,.94,.02), rockDark:mat(0x315e61,.98,.02), foliage:mat(0x32a98d,.88,0), leaf:mat(0x78d5a5,.84,0),
   coral:mat(0xff765f,.38,.12), white:mat(0xf1f0df,.3,.12), dark:mat(0x102e3e,.28,.2),
   gold:mat(0xffc64f,.24,.68), cyan:mat(0x61ffe7,.22,.28,{emissive:0x0b9e91,emissiveIntensity:1.4}),
@@ -260,7 +260,57 @@ function tubeAlong(offset,width,material){
  g.setIndex(indices);g.computeVertexNormals();
  const m=new THREE.Mesh(g,material);m.castShadow=true;scene.add(m);return m;
 }
-tubeAlong(-5.65,.24,materials.rail);tubeAlong(5.65,.24,materials.rail);
+tubeAlong(-5.82,.42,mat(0xffd34e,.22,.12));tubeAlong(5.82,.42,mat(0xffd34e,.22,.12));
+/* v0.5.0 full toy-track set (original): raised orange side walls, yellow
+   top rails, visible segment connectors and giant playroom props. */
+function makeToyWall(offset){
+ const positions=[],indices=[];
+ for(let i=0;i<=segs;i++){const c=centers[i],b=binormals[i],n=normals[i];
+  const base=c.clone().addScaledVector(b,offset).addScaledVector(n,.02);
+  const top=c.clone().addScaledVector(b,offset).addScaledVector(n,1.05);
+  positions.push(base.x,base.y,base.z,top.x,top.y,top.z);}
+ for(let i=0;i<segs;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:0xff5a00,roughness:.22,metalness:.03,clearcoat:.8,clearcoatRoughness:.16,side:THREE.DoubleSide}));
+ m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+makeToyWall(-5.82);makeToyWall(5.82);
+{
+ const jointGeo=new THREE.BoxGeometry(11.9,.18,.72);
+ const jointMats=[mat(0xffe45e,.28,.08),mat(0xfff6df,.3,.05),mat(0x1464d2,.28,.1),mat(0xff315f,.28,.08)];
+ const joints=[];
+ for(let i=90;i<segs-40;i+=135)joints.push(i);
+ joints.forEach((idx,k)=>{
+  const u=idx/segs,f={p:centers[idx],n:normals[idx],b:binormals[idx],t:curve.getTangentAt(u).normalize()};
+  const joint=new THREE.Mesh(jointGeo,jointMats[k%jointMats.length]);
+  joint.position.copy(f.p).addScaledVector(f.n,.13);
+  joint.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
+  joint.castShadow=true;joint.receiveShadow=true;scene.add(joint);
+ });
+ const blockGeo=new THREE.BoxGeometry(1,1,1);
+ const blockMats=[0xff315f,0x1464d2,0xffd34e,0x19c37d,0xb66bff,0xff7a1a].map(c=>mat(c,.3,.05));
+ const blocks=new THREE.InstancedMesh(blockGeo,blockMats[0],90);
+ const bd=new THREE.Object3D(),bc=new THREE.Color();
+ for(let i=0;i<90;i++){
+  const z=-80-i*82,side=i%2?1:-1,s=5+(i%4)*1.7;
+  bd.position.set(routeX(z)+side*(24+(i%5)*4),-8+s*.32,z);
+  bd.scale.set(s,s*.72,s);bd.rotation.set(0,i*.37,(i%3-1)*.06);bd.updateMatrix();
+  blocks.setMatrixAt(i,bd.matrix);blocks.setColorAt(i,bc.setHex([0xff315f,0x1464d2,0xffd34e,0x19c37d,0xb66bff,0xff7a1a][i%6]));
+ }
+ blocks.instanceMatrix.needsUpdate=true;if(blocks.instanceColor)blocks.instanceColor.needsUpdate=true;
+ blocks.castShadow=true;blocks.receiveShadow=true;scene.add(blocks);
+ const pencilBody=new THREE.CylinderGeometry(.9,.9,24,12),pencilTip=new THREE.ConeGeometry(.9,3.2,12);
+ const pencils=new THREE.InstancedMesh(pencilBody,mat(0xffc21c,.34,.04),36);
+ const tips=new THREE.InstancedMesh(pencilTip,mat(0xf2d2a0,.55,0),36);
+ for(let i=0;i<36;i++){
+  const z=-180-i*205,side=i%2?1:-1,x=routeX(z)+side*31;
+  bd.position.set(x,-2,z);bd.scale.set(1,1,1);bd.rotation.set(.5,i*.4,side*.72);bd.updateMatrix();pencils.setMatrixAt(i,bd.matrix);
+  bd.position.set(x+side*8.2,3.8,z-5.5);bd.rotation.set(.5,i*.4,side*.72-Math.PI);bd.updateMatrix();tips.setMatrixAt(i,bd.matrix);
+ }
+ pencils.instanceMatrix.needsUpdate=true;tips.instanceMatrix.needsUpdate=true;
+ pencils.castShadow=true;tips.castShadow=true;scene.add(pencils,tips);
+}
+
 
 // Ground-level arcade-style left/right forks. The elevated decorative
 // bridges are removed: these lanes stay on the road plane and can be driven.
@@ -422,7 +472,7 @@ const neonCar=recolorCar(toyCar,0x12d9ff),neonCar2=recolorCar(toyCar2,0x12d9ff),
 const vehicleSets=[[toyCar,neonCar,frostCar],[toyCar2,neonCar2,frostCar2]];
 const ghostActor=buildToyCar(0x55f4ff);ghostActor.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.28;o.material.depthWrite=false;o.material.emissive?.setHex(0x087d91);}});scene.add(ghostActor);ghostActor.visible=false;
 const GHOST_SAMPLE_STEP=.12;let ghostSamples=[],ghostPlayback=[],ghostSampleClock=0,ghostBestTime=Infinity;
-let selectedVehicle='pip';
+let selectedVehicle='car';
 function vehicleFor(player){return selectedVehicle==='pip'?(player===0?hero:hero2):vehicleSets[player][({car:0,neon:1,frost:2})[selectedVehicle]??0];}
 function syncVehicleVisibility(p1=true,p2=false){
  hero.visible=selectedVehicle==='pip'&&p1;hero2.visible=selectedVehicle==='pip'&&p2;if(hero2.visible)hero2.traverse(o=>{if(o.isMesh)o.visible=true;});
@@ -503,6 +553,24 @@ function makeChevronPad(scale=1){
  return pad;
 }
 for(let i=0;i<24;i++){const u=.035+i*.039;if(isLoopZone(u))continue;const pad=makeChevronPad();const f=at(u);pad.position.copy(placeOnTrack(u,0,.16));pad.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));scene.add(pad);boosts.push({mesh:pad,u,used:false,used1:false,used2:false});}
+/* v0.5.0 mechanical booster gates: blue frame, red/yellow side wheels. */
+const boosterWheels=[];
+for(const b of boosts){
+ const f=at(b.u),gate=new THREE.Group();
+ gate.position.copy(placeOnTrack(b.u,0,0));
+ gate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.b,f.n,f.t.clone().negate()));
+ const blue=mat(0x1464d2,.26,.12),yellow=mat(0xffd34e,.24,.1),red=mat(0xff263f,.24,.1);
+ for(const side of[-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.75,5.8,.75),blue);post.position.set(side*6.25,2.9,0);post.castShadow=true;gate.add(post);
+  const wheel=new THREE.Mesh(new THREE.TorusGeometry(1.45,.34,10,28),side<0?red:yellow);
+  wheel.position.set(side*5.35,2.25,0);wheel.rotation.y=Math.PI/2;wheel.castShadow=true;gate.add(wheel);boosterWheels.push(wheel);
+  for(let s=0;s<3;s++){const spoke=new THREE.Mesh(new THREE.BoxGeometry(.18,2.55,.18),yellow);spoke.position.copy(wheel.position);spoke.rotation.x=s*Math.PI/3;gate.add(spoke);boosterWheels.push(spoke);}
+ }
+ const bar=new THREE.Mesh(new THREE.BoxGeometry(13.3,.85,.85),yellow);bar.position.y=5.85;bar.castShadow=true;gate.add(bar);
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(4.8,1.15,.35),red);sign.position.set(0,5.85,-.55);gate.add(sign);
+ scene.add(gate);b.gate=gate;
+}
+
 // Track-aligned launch ramps: each gives a real upward impulse when crossed.
 const ramps=[];
 const rampMaterial=new THREE.MeshStandardMaterial({color:0x1ce8dc,emissive:0x087d82,emissiveIntensity:1.25,metalness:.35,roughness:.28});
@@ -610,7 +678,7 @@ async function loadPBR(id,target){
 }
 const rockPBR=islandMat;const roadPBR=materials.road.clone();
 loadPBR('Rock054',rockPBR);
-loadPBR('Concrete042D',roadPBR).then(()=>{road.material=roadPBR;});
+/* v0.5.0: road stays glossy orange toy plastic; concrete PBR no longer overrides it. */
 const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{materials.rail.map=metalPBR.map;materials.rail.normalMap=metalPBR.normalMap;materials.rail.roughnessMap=metalPBR.roughnessMap;materials.rail.needsUpdate=true;});
 
 // WebAudio sound design. Music decks are routed through WebAudio gain
@@ -828,13 +896,46 @@ const fireworkGeometry=new THREE.BufferGeometry();
 fireworkGeometry.setAttribute('position',new THREE.BufferAttribute(fireworkPositions,3));
 fireworkGeometry.setAttribute('color',new THREE.BufferAttribute(fireworkColors,3));
 fireworkGeometry.setDrawRange(0,0);
-const fireworkMaterial=new THREE.PointsMaterial({size:1.9,vertexColors:true,transparent:true,opacity:.98,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false,sizeAttenuation:false});
-const fireworkPoints=new THREE.Points(fireworkGeometry,fireworkMaterial);fireworkPoints.frustumCulled=false;fireworkPoints.renderOrder=999;camera.add(fireworkPoints);
+const fireworkMaterial=new THREE.PointsMaterial({size:8,vertexColors:true,transparent:true,opacity:.98,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false,sizeAttenuation:false});
+const fireworkPoints=new THREE.Points(fireworkGeometry,fireworkMaterial);fireworkPoints.frustumCulled=false;fireworkPoints.renderOrder=999;scene.add(camera);camera.add(fireworkPoints);
 const fireworkPoints2=fireworkPoints.clone();camera2.add(fireworkPoints2);
 const fireworkPalette=[0xff315f,0xffd84a,0x52f7ff,0xffffff,0xb66bff,0x63ff9c,0xff8a35];
 let fireworkBursts=[],fireworksRunning=false,fireworkClock=0,fireworkCursor=0;
 const MEDAL_FIREWORKS={1:[0xd98a4a,0xffb35e,0xfff1d0,0xb66bff],2:[0xe8f4ff,0x9fd8ff,0xffffff,0x52f7ff],3:[0xffd84a,0xffe27a,0xffffff,0xff8a35]};
+
+/* v0.5.0 DOM fireworks overlay: independent of WebGL camera parenting and
+   visible above the finish panel on iPhone. Medal colours, non-blocking. */
+const fwCanvas=$('fireworks-overlay'),fwCtx=fwCanvas?fwCanvas.getContext('2d'):null;
+let fwParticles=[],fwBursts=[],fwStart=0,fwRaf=0;
+const FW_CSS={1:['#ffb35e','#fff1d0','#b66bff','#ff8a35'],2:['#e8f4ff','#9fd8ff','#ffffff','#52f7ff'],3:['#ffd84a','#ffe27a','#ffffff','#ff8a35']};
+function launchDomFireworks(medal=3){
+ if(!fwCanvas||!fwCtx)return;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ fwCanvas.width=Math.floor(innerWidth*dpr);fwCanvas.height=Math.floor(innerHeight*dpr);
+ fwCtx.setTransform(dpr,0,0,dpr,0,0);
+ const palette=FW_CSS[medal]||FW_CSS[3];fwParticles=[];fwBursts=[];fwStart=performance.now();
+ for(let b=0;b<10;b++){
+  fwBursts.push({at:b*420,x:innerWidth*(.12+.76*((b*37)%10)/9),y:innerHeight*(.14+.34*((b*53)%5)/4),color:palette[b%palette.length],done:false});
+ }
+ cancelAnimationFrame(fwRaf);
+ const step=(now)=>{
+  const t=now-fwStart;fwCtx.clearRect(0,0,innerWidth,innerHeight);
+  for(const burst of fwBursts){
+   if(!burst.done&&t>=burst.at){burst.done=true;sound('firework');
+    for(let i=0;i<90;i++){const a=Math.random()*Math.PI*2,sp=2.2+Math.random()*6.2;
+     fwParticles.push({x:burst.x,y:burst.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.2,life:1,decay:.008+Math.random()*.008,color:burst.color,size:2+Math.random()*3});}}
+  }
+  fwParticles=fwParticles.filter(p=>p.life>0);
+  for(const p of fwParticles){p.x+=p.vx;p.y+=p.vy;p.vy+=.055;p.vx*=.985;p.vy*=.992;p.life-=p.decay;
+   fwCtx.globalAlpha=Math.max(0,p.life);fwCtx.fillStyle=p.color;fwCtx.beginPath();fwCtx.arc(p.x,p.y,p.size*p.life+0.6,0,Math.PI*2);fwCtx.fill();}
+  fwCtx.globalAlpha=1;
+  if(t<6500&&(fwParticles.length||fwBursts.some(b=>!b.done)))fwRaf=requestAnimationFrame(step);
+  else fwCtx.clearRect(0,0,innerWidth,innerHeight);
+ };
+ fwRaf=requestAnimationFrame(step);
+}
 function launchFireworks(medal=3){
+ launchDomFireworks(medal);
  // Medal-tinted, short and non-blocking: results buttons stay usable.
  fireworksRunning=true;fireworkClock=0;fireworkBursts=[];
  const palette=MEDAL_FIREWORKS[medal]||fireworkPalette;
@@ -967,7 +1068,7 @@ function buildBiomeSet(id){
  scene.add(group);biomeSets[id]=group;
 }
 for(const id of ['neon','frost','canyon','emerald'])buildBiomeSet(id);
-function applyLevel(id,save=true){const t=levelThemes[id]||levelThemes.azure;selectedLevel=id;for(const [key,group] of Object.entries(biomeSets))group.visible=key===id;scene.fog.color.setHex(t.fog);scene.fog.density=t.fogDensity;skyMat.uniforms.horizon.value.setHex(t.sky[0]);skyMat.uniforms.zenith.value.setHex(t.sky[1]);waterMat.uniforms.waterA.value.setHex(t.water[0]);waterMat.uniforms.waterB.value.setHex(t.water[1]);materials.road.color.setHex(t.road);materials.rail.color.setHex(0xff6a00);materials.rock.color.setHex(t.rock);materials.rockDark.color.setHex(t.rock);materials.foliage.color.setHex(t.foliage);materials.leaf.color.setHex(t.leaf);materials.coral.color.setHex(t.coral);materials.gold.color.setHex(t.gold);materials.cyan.color.setHex(t.cyan);sunBall.material.color.setHex(t.sun);sun.color.setHex(t.sunLight);fill.color.setHex(t.fill);document.querySelectorAll('[data-level]').forEach(b=>b.classList.toggle('active',b.dataset.level===id));document.querySelector('.intro .eyebrow').innerHTML='<span></span> '+t.name+' · STAGE 0'+(Object.keys(levelThemes).indexOf(id)+1);if(save){try{localStorage.setItem('azure-rush-level',id);}catch(e){}}if(audioCtx&&musicPlaying&&musicLevel!==id)startMusic(id);}
+function applyLevel(id,save=true){const t=levelThemes[id]||levelThemes.azure;selectedLevel=id;for(const [key,group] of Object.entries(biomeSets))group.visible=key===id;scene.fog.color.setHex(t.fog);scene.fog.density=t.fogDensity;skyMat.uniforms.horizon.value.setHex(t.sky[0]);skyMat.uniforms.zenith.value.setHex(t.sky[1]);waterMat.uniforms.waterA.value.setHex(t.water[0]);waterMat.uniforms.waterB.value.setHex(t.water[1]);materials.road.color.setHex(0xff6a00);materials.rail.color.setHex(0xff6a00);materials.rock.color.setHex(t.rock);materials.rockDark.color.setHex(t.rock);materials.foliage.color.setHex(t.foliage);materials.leaf.color.setHex(t.leaf);materials.coral.color.setHex(t.coral);materials.gold.color.setHex(t.gold);materials.cyan.color.setHex(t.cyan);sunBall.material.color.setHex(t.sun);sun.color.setHex(t.sunLight);fill.color.setHex(t.fill);document.querySelectorAll('[data-level]').forEach(b=>b.classList.toggle('active',b.dataset.level===id));document.querySelector('.intro .eyebrow').innerHTML='<span></span> '+t.name+' · STAGE 0'+(Object.keys(levelThemes).indexOf(id)+1);if(save){try{localStorage.setItem('azure-rush-level',id);}catch(e){}}if(audioCtx&&musicPlaying&&musicLevel!==id)startMusic(id);}
 try{const savedLevel=localStorage.getItem('azure-rush-level');if(levelThemes[savedLevel])selectedLevel=savedLevel;}catch(e){}
 applyLevel(selectedLevel,false);refreshMedalMenu();
 document.querySelectorAll('[data-level]').forEach(b=>b.addEventListener('click',()=>applyLevel(b.dataset.level)));
@@ -1173,7 +1274,7 @@ function update(dt,time){
    else if(!finishCelebration.shown){
     finishCelebration.timer-=dt;
     if(finishCelebration.timer<=0){
-     finishCelebration.shown=true;state.mode='finished';stopMusic(1.6);engineUpdate(0);ui.finish.classList.remove('hidden');
+     finishCelebration.shown=true;launchFireworks(gameMode==='solo'?medalFor(state.elapsed,state.rings):3);state.mode='finished';stopMusic(1.6);engineUpdate(0);ui.finish.classList.remove('hidden');
      const winner=gameMode==='duo'?(state.score>=state2.score?'JOUEUR 1':'JOUEUR 2'):'PIP';
      const stageIndex=CAMPAIGN.indexOf(selectedLevel),nextLevel=CAMPAIGN[stageIndex+1]||null;
      try{const done=Number(localStorage.getItem('azure-rush-campaign'))||0;if(stageIndex+1>done)localStorage.setItem('azure-rush-campaign',String(stageIndex+1));}catch(e){}
@@ -1203,6 +1304,7 @@ function update(dt,time){
  if(gameMode==='solo'&&state.mode==='playing'&&ghostPlayback.length){const sample=ghostPlayback[Math.min(ghostPlayback.length-1,Math.floor(state.elapsed/GHOST_SAMPLE_STEP))];if(sample){const gf=at(sample[0]);ghostActor.position.copy(gf.p).addScaledVector(gf.b,sample[1]).addScaledVector(gf.n,.16+sample[2]);ghostActor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gf.b,gf.n,gf.t.clone().negate()));ghostActor.visible=true;}}else ghostActor.visible=false;
  if(gameMode==='duo'){const f2=poseRacer(state2,vehicleFor(1),camera2,dt,time,1);antenna.rotation.z=Math.sin(time*8)*.12;scarf.rotation.y=-.3+Math.sin(time*9)*.35;scarf.rotation.z=Math.sin(time*8)*.16;treads.forEach((t,i)=>{t.rotation.x=time*state.speed*.08*(i?1:-1);});}
  for(const b of boosts)if(b.mesh.visible)b.mesh.scale.setScalar(1+Math.sin(time*6+b.u*240)*.07);
+ for(const w of boosterWheels)w.rotation.x+=dt*7;
  for(const r of rings)if(r.active){
  // Spin around the upright diameter, like classic arcade collectibles.
  r.mesh.rotateY(dt*3.8);
@@ -1288,15 +1390,36 @@ const PORTAL_URL='https://fff3347.github.io/GAME-DOCK/';
 function postcardMailText(d){
  return 'Objet : '+POSTCARD_SUBJECT+'\n\nAZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal+'\n\nJouer à AZURE RUSH : '+GAME_URL+'\nPortail GAME-DOCK : '+PORTAL_URL;
 }
+function postcardBody(d){
+ return 'AZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal+'\n\nJouer à AZURE RUSH : '+GAME_URL+'\nPortail GAME-DOCK : '+PORTAL_URL;
+}
+async function sharePostcardMail(){
+ const d=postcardData(),body=postcardBody(d);
+ const file=(lastPostcardFile&&lastPostcardFile.size>1024)?lastPostcardFile:null;
+ // One tap mail: title becomes the subject in mail apps, text carries the
+ // result + both links, files carries the validated PNG attachment.
+ // Clipboard copy is a belt-and-braces fallback if a target drops text.
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(postcardMailText(d)).catch(()=>{});}catch(e){}
+ try{
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:POSTCARD_SUBJECT,text:body});
+   $('postcard-status').textContent='Mail prêt : objet « '+POSTCARD_SUBJECT+' », liens et PNG en pièce jointe. Si le texte manque, colle-le (copié).';
+   return;
+  }
+  throw new Error('file share unavailable');
+ }catch(e){
+  if(e&&e.name==='AbortError')return;
+  $('postcard-status').textContent='Partage mail indisponible ici · mail texte ouvert, PNG téléchargé à joindre.';
+  await downloadPostcard();
+  openPostcardMailText();
+ }
+}
 async function sharePostcard(){
  const d=postcardData();
- const text=postcardMailText(d);
- // Files-only share, no title/text/url: Outlook iOS otherwise attaches an
- // empty "no_name" file. The result line goes to the clipboard instead.
- try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).catch(()=>{});}catch(e){}
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(postcardMailText(d)).catch(()=>{});}catch(e){}
  const file=(lastPostcardFile&&lastPostcardFile.size>1024)?lastPostcardFile:null;
  try{
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$('postcard-status').textContent='Carte postale partagée · objet, résultat et liens copiés : colle-les dans le mail.';return;}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$('postcard-status').textContent='PNG partagé · objet, résultat et liens copiés : colle-les dans le mail.';return;}
   throw new Error('file share unavailable');
  }catch(e){
   if(e&&e.name==='AbortError')return;
@@ -1312,16 +1435,18 @@ async function downloadPostcard(){
  setTimeout(()=>URL.revokeObjectURL(url),4000);
  $('postcard-status').textContent='PNG téléchargé · '+a.download+' · '+Math.max(1,Math.round(blob.size/1024))+' Ko.';
 }
+function openPostcardMailText(){
+ const d=postcardData();
+ const body=postcardBody(d)+'\n\n(PNG : bouton MAIL + PNG ou TÉLÉCHARGER PNG, puis joindre le fichier.)';
+ const href='mailto:?subject='+encodeURIComponent(POSTCARD_SUBJECT)+'&body='+encodeURIComponent(body);
+ const a=document.createElement('a');a.href=href;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+ $('postcard-status').textContent='Mail ouvert : objet « '+POSTCARD_SUBJECT+' » + liens jeu et GAME-DOCK.';
+}
 $('postcard-open').addEventListener('click',async()=>{sound('click');$('postcard-panel').classList.remove('hidden');await refreshPostcard();});
 $('postcard-close').addEventListener('click',()=>$('postcard-panel').classList.add('hidden'));
 $('postcard-share').addEventListener('click',sharePostcard);
-$('postcard-mail').addEventListener('click',()=>{
- const d=postcardData();
- const body='AZURE RUSH · '+(d.pilot||'PILOTE')+' · '+(d.vehicleName||'PIP')+' · '+d.levelName+' · '+d.score.toLocaleString('fr-FR')+' pts · médaille '+d.medal+'\n\nJouer à AZURE RUSH : '+GAME_URL+'\nPortail GAME-DOCK : '+PORTAL_URL+'\n\n(PNG : bouton PARTAGER ou TÉLÉCHARGER PNG, puis joindre le fichier.)';
- try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(postcardMailText(d)).catch(()=>{});}catch(e){}
- location.href='mailto:?subject='+encodeURIComponent(POSTCARD_SUBJECT)+'&body='+encodeURIComponent(body);
- $('postcard-status').textContent='Mail ouvert avec objet et liens · joins le PNG via PARTAGER ou TÉLÉCHARGER.';
-});
+$('postcard-mail').addEventListener('click',sharePostcardMail);
+$('postcard-mail-text').addEventListener('click',openPostcardMailText);
 $('postcard-download').addEventListener('click',downloadPostcard);
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-lastTime)/1000);lastTime=now;fpsFrames++;fpsTime+=dt;if(fpsTime>2){const fps=Math.round(fpsFrames/fpsTime);if(fps<30){const next=Math.max(.78,renderer.getPixelRatio()*.92);renderer.setPixelRatio(next);composer.setPixelRatio(next);composer.setSize(innerWidth,innerHeight);}fpsFrames=0;fpsTime=0;}update(dt,now/1000);if(gameMode==='duo'&&state.mode!=='intro'){const w=Math.floor(innerWidth/2),h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();camera2.aspect=w/h;camera2.updateProjectionMatrix();renderer.setScissorTest(true);syncVehicleVisibility(true,false);renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.render(scene,camera);syncVehicleVisibility(false,true);renderer.setViewport(w,0,innerWidth-w,h);renderer.setScissor(w,0,w,h);renderer.render(scene,camera2);syncVehicleVisibility(true,true);renderer.setScissorTest(false);}else{syncVehicleVisibility(true,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();const elapsed=Math.max(.001,(now-previousCameraTime)/1000),dx=camera.position.x-previousCameraPosition.x,dy=camera.position.y-previousCameraPosition.y,dz=camera.position.z-previousCameraPosition.z;velocityBlurPass.uniforms.velocity.value.set(clamp(dx*.0025,-.012,.012),clamp((-dz*.00011+dy*.0012),-.014,.014));previousCameraPosition.copy(camera.position);previousCameraTime=now;renderer.setViewport(0,0,innerWidth,innerHeight);if(postEnabled){composer.render(dt);}else renderer.render(scene,camera);}}
 requestAnimationFrame(animate);
@@ -1344,4 +1469,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.4.1 · PISTE JOUET ORANGE · SON CORRIGÉ · READY';
+ui.loading.textContent='V0.5.0 · PISTE JOUET ORANGE · MAIL + FEUX · READY';
