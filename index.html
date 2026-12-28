@@ -11,7 +11,7 @@
   // Anti stale-cache: if the deployed version.json is newer than this
   // page, reload once with a cache-busting query so Safari/Pages CDN
   // cannot keep serving the previous build.
-  (function(){var embedded='0.6.0';try{
+  (function(){var embedded='0.6.1';try{
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){
       if(v&&v.version&&v.version!==embedded&&!sessionStorage.getItem('azure-reloaded-'+v.version)){
         sessionStorage.setItem('azure-reloaded-'+v.version,'1');
@@ -39,7 +39,7 @@
     </header>
     <section class="intro" id="intro">
       <div class="eyebrow"><span></span> ISLANDS OF THE WIND · STAGE 01</div>
-      <div class="version-badge">V0.6.0 · MENU PAUSE PLEIN ÉCRAN</div>
+      <div class="version-badge">V0.6.1 · ÉCLAIRAGE CORRIGÉ</div>
       <h1>CHASE THE<br><em>HORIZON.</em></h1>
       <p>Un robot. Une côte infinie. Aucune limite.</p>
       <div class="identity-box" id="identity-box">
@@ -82,7 +82,7 @@
             <p id="pause-level">AZURE COAST · STAGE 1/5</p>
           </div>
           <div class="pause-head-side">
-            <div class="version-badge pause-badge">V0.6.0 · PAUSE</div>
+            <div class="version-badge pause-badge">V0.6.1 · PAUSE</div>
             <div class="pause-identity" id="pause-identity">👤 PILOTE · TOY RACER</div>
           </div>
         </header>
@@ -112,7 +112,7 @@
           </section>
           <section class="pause-page hidden" data-pause-page="controls" role="tabpanel" aria-label="Contrôles">
             <div class="pause-control-grid">
-              <div class="pause-control-card"><h3>📱 SUR IPHONE</h3><ul>
+              <div class="pause-control-card"><h3>📱 EN MOBILITÉ</h3><ul>
                 <li><b>Joystick gauche</b><span>Piloter</span></li>
                 <li><b>JUMP</b><span>Sauter · figure en l'air</span></li>
                 <li><b>BOOST</b><span>Accélérer (jauge BOOST)</span></li>
@@ -205,7 +205,7 @@
     <div class="toast" id="toast"></div>
     <div class="finish-panel hidden" id="finish-panel"><div class="eyebrow">🏁 ARRIVÉE · RUN COMPLETE</div><h2>WHAT A RIDE.</h2><p id="finish-identity" class="finish-identity"></p><p id="final-score"></p><p id="medal-result" class="medal-result"></p><p id="campaign-progress" class="campaign-progress"></p><div class="menu-actions centered"><button id="next-level" class="primary-btn">NIVEAU SUIVANT <span>↗</span></button><button id="again" class="secondary-btn">REJOUER</button><button id="finish-menu" class="secondary-btn">⌂ MENU</button><button id="postcard-open" class="secondary-btn">✉ CARTE POSTALE</button></div></div>
     <div class="postcard-panel hidden" id="postcard-panel" role="dialog" aria-modal="true" aria-label="Carte postale de fin de course"><div class="postcard-card"><div class="eyebrow">✉ CARTE POSTALE · AZURE RUSH</div><img id="postcard-preview" alt="Aperçu de la carte postale de fin de course"><p id="postcard-status">Prête à partager.</p><p class="postcard-help">Objet : <b>Regarde mon record !</b> · liens jeu + GAME-DOCK inclus. Choisis ton appli mail dans le partage : le PNG part en pièce jointe.</p><div class="menu-actions centered"><button id="postcard-mail" class="primary-btn">✉ MAIL + PNG <span>↗</span></button><button id="postcard-mail-text" class="secondary-btn">MAIL OBJET + LIENS</button><button id="postcard-share" class="secondary-btn">PNG SEUL</button><button id="postcard-download" class="secondary-btn">TÉLÉCHARGER PNG</button><button id="postcard-close" class="secondary-btn">FERMER</button></div></div></div>
-    <footer><span>AZURE RUSH <b>0.6.0</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
+    <footer><span>AZURE RUSH <b>0.6.1</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>
