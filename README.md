@@ -14,15 +14,18 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 - **3 pouvoirs temporaires** : bouclier anti-collision, aimant à rings et turbo.
 - **3 modes** : Classique, Time Attack et Ring Hunt (objectif 25 rings), avec meilleur chrono mémorisé par niveau et mode.
 - **Ghost racer** : fantôme de la meilleure course personnelle, enregistré localement par niveau (avec reprise des anciens fantômes par véhicule) puis rejoué lors de la tentative suivante, écart en direct affiché au HUD (+ devant / − derrière) et bilan à l'arrivée.
+- **v0.6.2 — Soutien PayPal facultatif** : bouton cœur « Soutenir via PayPal » à l'accueil et dans l'onglet Sortie du menu pause (nouvel onglet, mention « Facultatif. Le jeu reste gratuit. »). Aucun contenu de jeu n'est conditionné au soutien. Badge « V0.6.2 · SOUTIEN PAYPAL », `version.json` 0.6.2.
+- **v0.6.1 — Éclairage corrigé** : `OutputPass` en fin de chaîne de post-traitement (ACES + conversion sRGB), exposition abaissée à 0,9, bloom resserré et reflets d'environnement de la piste réduits (`envMapIntensity` 0,3) pour retrouver les couleurs orange pleines de la v0.5.0. Libellés « En mobilité » dans le menu pause.
+- **v0.6.0 — Menu pause plein écran** : scène, chrono et fantôme figés derrière le menu ; onglets Course (progression, temps, score, rings, meilleur combo, record, médaille, écart fantôme), Contrôles (En mobilité / clavier / manette), Réglages (volumes musique et effets, qualité AUTO/FLUIDITÉ/BEAUTÉ, sensibilité et inversion de la direction, tous mémorisés sur l'appareil) et Sortie (recommencer ou menu principal, avec confirmation). Actions permanentes en bas : REPRENDRE mis en avant, RECOMMENCER, MENU. Ouverture par le bouton Ⅱ PAUSE en course, Échap au clavier ou START à la manette.
 - **v0.5.0 — Piste jouet pleine + mail + feux restaurés** : piste entièrement orange plastique brillant avec murs latéraux relevés, rails jaunes épais, connecteurs de segments colorés, portiques booster mécaniques à roues latérales, blocs et crayons géants façon chambre de jeu, TOY RACER par défaut. Feux d'artifice d'arrivée restaurés en overlay plein écran aux couleurs de la médaille (cause : points WebGL attachés à une caméra absente de la scène, quasi invisibles), relancés à l'affichage des résultats. Carte postale : bouton principal MAIL + PNG en un tap (objet « Regarde mon record ! », résultat et liens jeu + GAME-DOCK, PNG validé en pièce jointe), repli MAIL OBJET + LIENS (mailto) et PNG SEUL.
 - **v0.4.1 — Cache + son corrigés** : badge de version visible au menu, contrôle anti-cache (`version.json` + rechargement unique avec `?v=`) pour que Safari/Pages ne serve plus l'ancien build, bandes latérales orange pleine largeur sur la piste jouet. Audio : déverrouillage iOS renforcé et musique de secours WebAudio automatique si le MP3 du stage est absent ou illisible (assets binaires vérifiés présents dans le dépôt distant le 2026-12-26 : 5 MP3 Mikael Hellman, HDRI, 9 textures PBR et 5 fonts woff2 ; la musique de secours ne sert donc qu'en repli si un MP3 est absent ou illisible).
 - **v0.4.0 — Piste jouet + carte postale mail** : lot visuel original esprit piste de jouet (rails orange brillants, bande centrale crème, anneaux orange autour des 4 loopings, piliers supports plastiques bleus/orange sous la piste suspendue, roues arrière XXL et échappements chromés sur les mini-racers), aucun logo ni asset de marque. Carte postale : bouton MAIL ouvrant un mail pré-rempli objet « Regarde mon record ! », résultat et liens jeu + portail GAME-DOCK ; PARTAGER reste en fichier PNG seul (compatibilité Outlook iOS v0.3.3) avec objet/résultat/liens copiés dans le presse-papiers à coller dans le mail ; liens aussi imprimés sur l’image.
 - **v0.3.3 — Partage carte postale corrigé** : Outlook iOS recevait un fichier vide « no_name » quand le PNG était partagé avec titre et texte. Le fichier est désormais préconstruit et validé (PNG non vide, nom explicite `azure-rush-<niveau>-carte-postale.png`, taille affichée), partagé en fichier seul dans le geste du tap, texte du résultat copié dans le presse-papiers, téléchargement automatique en repli si le partage de fichier est indisponible.
 - **v0.3.2 — Lot rapide** : identité immédiate (pseudo + nom du véhicule, bouton Passer, modifiable au menu, affichée aux résultats, sur le fantôme et la carte postale), feux d'artifice aux couleurs de la médaille sans bloquer les boutons, qualité en un bouton AUTO → FLUIDITÉ → BEAUTÉ mémorisée, flèche d'objectif en bord d'écran avec distance quand la cible sort du champ, gestes tactiles rappelés au menu.
-- **v0.3.1 — Carte postale de fin** : à l’écran d’arrivée, bouton « Carte postale » générant une image PNG 1200 × 630 (capture de la scène, niveau, score, rings, chrono, combo, médaille et rang), partageable via la feuille de partage native (iPhone) ou téléchargeable. Idée inspirée d’Amsterdam Schaatsen, visuel et code originaux, aucun asset tiers.
+- **v0.3.1 — Carte postale de fin** : à l’écran d’arrivée, bouton « Carte postale » générant une image PNG 1200 × 630 (capture de la scène, niveau, score, rings, chrono, combo, médaille et rang), partageable via la feuille de partage native (en mobilité) ou téléchargeable. Idée inspirée d’Amsterdam Schaatsen, visuel et code originaux, aucun asset tiers.
 - **v0.3.0 — Challenge** : médailles bronze / argent / or par niveau, mémorisées localement et affichées sur les cartes du menu (bronze = finir, argent = 18 rings ou moins de 175 s, or = 25 rings et moins de 170 s) ; combos : rings, turbos, tremplins et figures enchaînés en moins de 4 s font monter le multiplicateur de score jusqu'à ×5, une collision sans bouclier casse la chaîne ; HUD combo + écart fantôme, meilleur combo et médaille à l'écran de résultats.
 - **Décors dédiés** : skyline néon, cristaux de glace, arches du canyon et ruines de jungle selon le niveau.
-- **v0.2.3** : fondus entre niveaux réellement audibles sur iPhone (musique routée par des gains WebAudio, Safari ignorant `HTMLAudioElement.volume`) : fondu descendant de 1,6 s à l'écran de résultats, fondu montant de 1,8 s au niveau suivant, fondu croisé en cas d'enchaînement rapide. Bruitages discrets ajoutés/renforcés : moteur et vent selon la vitesse et le boost, turbo, tremplin, rings, réception, collisions, arrivée et clics d'interface.
+- **v0.2.3** : fondus entre niveaux réellement audibles en mobilité (musique routée par des gains WebAudio, Safari ignorant `HTMLAudioElement.volume`) : fondu descendant de 1,6 s à l'écran de résultats, fondu montant de 1,8 s au niveau suivant, fondu croisé en cas d'enchaînement rapide. Bruitages discrets ajoutés/renforcés : moteur et vent selon la vitesse et le boost, turbo, tremplin, rings, réception, collisions, arrivée et clics d'interface.
 - **v0.2.2** : bande-son enregistrée pleine qualité (MP3 320 kb/s stéréo, décodage float32) — « Powers Rising » réintroduite sur Azure Coast et quatre pistes comparables du même compositeur sur les autres stages, fondu descendant puis montant entre niveaux. La musique procédurale 8 bits de la v0.2.1 est retirée.
 - **v0.2.1** : bords de route respectés hors bifurcations, décor replacé hors de la chaussée, transitions de cascades (saut, figure, réception, inclinaison) adoucies.
 - **Arrivée et campagne** : portique d'arrivée à damier, ligne d'arrivée, décélération en roue libre après le franchissement, feux d'artifice, écran de résultats (rang S/A/B/C, chrono, rings, score) et enchaînement des 5 stages dans l'ordre Azure Coast → Neon Bay → Frostline → Red Canyon → Emerald Ruins, progression mémorisée localement.
@@ -41,11 +44,11 @@ Pip, un petit robot coureur, fonce sur des pistes suspendues au-dessus d'un arch
 
 Version en ligne : https://fff3347.github.io/AZURE-RUSH/
 
-Sur iPhone/iPad, ouvrir le lien dans Safari, démarrer une course et utiliser le joystick virtuel à gauche ainsi que les boutons JUMP et BOOST à droite.
+En mobilité, ouvrir le lien dans le navigateur, démarrer une course et utiliser le joystick virtuel à gauche ainsi que les boutons JUMP et BOOST à droite ; le bouton Ⅱ PAUSE ouvre le menu pause plein écran.
 
 Sur PC, le mode deux joueurs est disponible depuis l'écran d'accueil. Les commandes détaillées sont documentées dans **[docs/CONTROLS.md](docs/CONTROLS.md)**.
 
-> **Point de validation mobile :** le joystick tactile est câblé sur l'entrée de direction et prend en charge les événements Pointer et Touch de Safari. Son effet réel sur le déplacement doit encore être confirmé sur iPhone ; une animation du stick ne constitue pas à elle seule une validation fonctionnelle.
+> **Commandes tactiles :** le joystick tactile est câblé sur l'entrée de direction et prend en charge les événements Pointer et Touch. Après une publication, fermer l'ancien onglet puis recharger la page et vérifier le badge « V0.6.2 · SOUTIEN PAYPAL » au menu.
 
 ## Commandes — aperçu
 
@@ -54,7 +57,7 @@ Sur PC, le mode deux joueurs est disponible depuis l'écran d'accueil. Les comma
 | Diriger | Flèches ← → ou A / D |
 | Sauter | Espace |
 | Booster | Maj (Shift) ou X |
-| Pause | Échap |
+| Pause | Échap (ou bouton Ⅱ PAUSE en mobilité, START à la manette) |
 
 Voir le [guide complet des commandes et manettes](docs/CONTROLS.md), notamment pour le mode deux joueurs et les manettes Xbox compatibles Gamepad API.
 
@@ -79,7 +82,7 @@ npm run preview
 
 ## Stack technique
 
-- Three.js 0.188.0 (RGBELoader, PMREM, EffectComposer, UnrealBloomPass, SMAA)
+- Three.js 0.188.0 (RGBELoader, PMREM, EffectComposer, UnrealBloomPass, SMAA, OutputPass)
 - Vite 8.4.5
 - JavaScript ES modules
 - WebAudio pour les effets sonores
@@ -114,9 +117,9 @@ Le flou de vitesse est une approximation basée sur le mouvement de la caméra, 
 
 ## État du projet
 
-Version courante : **v0.5.0** (badge « V0.5.0 · PISTE JOUET ORANGE · MAIL + FEUX », `version.json` 0.5.0), fusionnée en production le 2026-12-26 (PR n°5, commit `b1cf659`).
+Version courante : **v0.6.2** (badge « V0.6.2 · SOUTIEN PAYPAL », `version.json` 0.6.2, `package.json` 0.6.2), fusionnée sur main le 2026-12-28 (PR n°8, commit de fusion `5f7b7cb`, commit de la version `cf4386d`). La v0.6.0 (menu pause) et la v0.6.1 (éclairage) ont été fusionnées le même jour (PR n°7, commit de fusion `115eab8`). Historique détaillé dans [CHANGELOG.md](CHANGELOG.md).
 
-Prototype jouable en évolution. La compilation et le déploiement automatisés sont en place. Les contrôles tactiles, notamment le pilotage analogique sur iOS, doivent être validés en conditions réelles. Le mode deux joueurs est conçu pour PC ; la compatibilité effective d'une manette dépend aussi du mapping fourni par le système et le navigateur.
+Prototype jouable en évolution. La compilation et le déploiement automatisés sont en place (chaque push sur main publie sur GitHub Pages). Le mode deux joueurs est conçu pour PC ; la compatibilité effective d'une manette dépend aussi du mapping fourni par le système et le navigateur. Les cinq ambiances partagent encore un même tracé : cinq circuits indépendants restent à construire.
 
 AZURE RUSH est un dépôt de production indépendant. Son intégration dans GAME-DOCK intervient après validation de la version distribuée.
 
