@@ -1574,4 +1574,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?.75:.38;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=.9;materials.road.envMapIntensity=.3;
-ui.loading.textContent='V0.6.1 · ÉCLAIRAGE CORRIGÉ · READY';
+ui.loading.textContent='V0.6.2 · SOUTIEN PAYPAL · READY';

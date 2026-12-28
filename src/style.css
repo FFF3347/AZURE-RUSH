@@ -283,3 +283,12 @@
   .pause-resume{padding:12px 10px;font-size:22px}
   .pause-progress-card,.pause-ghost,.pause-control-card,.pause-setting-card{padding:12px}
 }
+
+/* Soutien PayPal — discret, style toy (v0.6.2) */
+.support-box{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin-top:14px}
+.support-box small{font-size:9px;letter-spacing:1px;color:#c5e9efb3}
+.support-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:linear-gradient(105deg,#ff8a00,#ff5a3c);color:#fff;font-size:11px;font-weight:900;letter-spacing:.6px;text-decoration:none;box-shadow:0 5px 0 #b33a1e,0 10px 22px rgba(255,90,60,.35);transition:transform .15s,filter .15s;-webkit-tap-highlight-color:transparent}
+.support-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+.support-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b33a1e,0 6px 14px rgba(255,90,60,.35)}
+.support-heart{font-size:15px;line-height:1;color:#ffe9ec;text-shadow:0 1px 0 rgba(0,0,0,.2)}
+.support-box-pause{align-items:center;margin:16px 0 4px}
