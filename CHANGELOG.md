@@ -1,6 +1,10 @@
 # AZURE RUSH — historique des versions
 
-État réel au 2026-12-28 : **v0.6.2** sur main (badge « V0.6.2 · SOUTIEN PAYPAL », `version.json` et `package.json` 0.6.2), publiée sur GitHub Pages à chaque push sur main. Aucune pull request ouverte (PR n°1 à n°8 fermées ; n°2 à n°8 fusionnées, n°1 fermée sans fusion).
+État réel au 2026-12-28 : **v0.6.3** sur main (badge « V0.6.3 · OBJET MAIL CORRIGÉ », `version.json` et `package.json` 0.6.3), publiée sur GitHub Pages à chaque push sur main. Aucune pull request ouverte (PR n°1 à n°9 fermées ; n°2 à n°9 fusionnées, n°1 fermée sans fusion).
+
+## v0.6.3 — 2026-12-28 (PR n°9, fusion `5139b98`)
+
+- Objet mail carte postale garanti « Regarde mon record ! » : bouton MAIL · OBJET GARANTI via mailto, MAIL + PNG conservé avec objet copié à coller si l'application mail laisse le champ vide.
 
 ## v0.6.2 — 2026-12-28 (PR n°8, fusion `5f7b7cb`)
 
