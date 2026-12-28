@@ -11,7 +11,7 @@
   // Anti stale-cache: if the deployed version.json is newer than this
   // page, reload once with a cache-busting query so Safari/Pages CDN
   // cannot keep serving the previous build.
-  (function(){var embedded='0.5.0';try{
+  (function(){var embedded='0.6.1';try{
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){
       if(v&&v.version&&v.version!==embedded&&!sessionStorage.getItem('azure-reloaded-'+v.version)){
         sessionStorage.setItem('azure-reloaded-'+v.version,'1');
@@ -39,7 +39,7 @@
     </header>
     <section class="intro" id="intro">
       <div class="eyebrow"><span></span> ISLANDS OF THE WIND · STAGE 01</div>
-      <div class="version-badge">V0.5.0 · PISTE JOUET ORANGE · MAIL + FEUX</div>
+      <div class="version-badge">V0.6.1 · ÉCLAIRAGE CORRIGÉ</div>
       <h1>CHASE THE<br><em>HORIZON.</em></h1>
       <p>Un robot. Une côte infinie. Aucune limite.</p>
       <div class="identity-box" id="identity-box">
@@ -73,8 +73,114 @@
       <div class="loading-note" id="loading-note">PRÉPARATION DU CIRCUIT 3D…</div>
       <div class="music-credit">♪ « Powers Rising », « Synthwave Love », « Vinterlands », « Embers of Triumph », « Earth » — Mikael Hellman, CC BY 4.0</div>
     </section>
-    <section class="pause-panel hidden" id="pause-panel">
-      <div class="eyebrow">TAKE A BREATH</div><h2>PAUSE</h2><p>La côte peut attendre.</p><div class="menu-actions centered"><button id="resume" class="primary-btn">REPRENDRE <span>↗</span></button><button id="pause-settings" class="secondary-btn">⚙ RÉGLAGES</button><button id="pause-main-menu" class="secondary-btn">⌂ MENU PRINCIPAL</button></div>
+    <section class="pause-panel hidden" id="pause-panel" role="dialog" aria-modal="true" aria-label="Menu pause">
+      <div class="pause-shell">
+        <header class="pause-head">
+          <div class="pause-title">
+            <div class="eyebrow"><span></span> COURSE EN PAUSE</div>
+            <h2>PAUSE</h2>
+            <p id="pause-level">AZURE COAST · STAGE 1/5</p>
+          </div>
+          <div class="pause-head-side">
+            <div class="version-badge pause-badge">V0.6.1 · PAUSE</div>
+            <div class="pause-identity" id="pause-identity">👤 PILOTE · TOY RACER</div>
+          </div>
+        </header>
+        <nav class="pause-tabs" role="tablist" aria-label="Sections du menu pause">
+          <button type="button" role="tab" data-pause-tab="course" aria-selected="true" class="active">🏁 COURSE</button>
+          <button type="button" role="tab" data-pause-tab="controls" aria-selected="false">🎮 CONTRÔLES</button>
+          <button type="button" role="tab" data-pause-tab="settings" aria-selected="false">⚙ RÉGLAGES</button>
+          <button type="button" role="tab" data-pause-tab="exit" aria-selected="false">⌂ SORTIE</button>
+        </nav>
+        <div class="pause-body">
+          <section class="pause-page" data-pause-page="course" role="tabpanel" aria-label="Résumé de la course">
+            <div class="pause-progress-card">
+              <div class="pause-progress-top"><span>PROGRESSION DU CIRCUIT</span><strong id="pause-progress-label">0 %</strong></div>
+              <div class="pause-track" aria-hidden="true"><i id="pause-progress-fill"></i><b id="pause-progress-car">●</b></div>
+              <div class="pause-progress-ends"><span>DÉPART</span><span id="pause-challenge">CLASSIQUE</span><span>ARRIVÉE 🏁</span></div>
+            </div>
+            <div class="pause-stats">
+              <div class="pause-stat"><small>⏱ TEMPS</small><strong id="pause-time">0.00 S</strong></div>
+              <div class="pause-stat"><small>⭐ SCORE</small><strong id="pause-score">0 PTS</strong></div>
+              <div class="pause-stat"><small>◇ RINGS</small><strong id="pause-rings">0</strong></div>
+              <div class="pause-stat"><small>🔥 MEILLEUR COMBO</small><strong id="pause-combo">×1</strong></div>
+              <div class="pause-stat pause-stat-wide"><small>🏆 RECORD DU CIRCUIT</small><strong id="pause-record">—</strong></div>
+              <div class="pause-stat pause-stat-wide"><small>🏅 MÉDAILLE</small><strong id="pause-medal">○ Aucune médaille</strong></div>
+            </div>
+            <div class="pause-ghost" id="pause-ghost">👻 Fantôme à créer sur ce circuit.</div>
+            <p class="pause-note">La course, le chrono et le fantôme sont figés. Reprends quand tu veux : rien n'avance pendant la pause.</p>
+          </section>
+          <section class="pause-page hidden" data-pause-page="controls" role="tabpanel" aria-label="Contrôles">
+            <div class="pause-control-grid">
+              <div class="pause-control-card"><h3>📱 EN MOBILITÉ</h3><ul>
+                <li><b>Joystick gauche</b><span>Piloter</span></li>
+                <li><b>JUMP</b><span>Sauter · figure en l'air</span></li>
+                <li><b>BOOST</b><span>Accélérer (jauge BOOST)</span></li>
+                <li><b>Ⅱ PAUSE</b><span>Ouvrir ce menu</span></li>
+              </ul></div>
+              <div class="pause-control-card"><h3>⌨️ AU CLAVIER</h3><ul>
+                <li><b>← → ou A / D</b><span>Piloter</span></li>
+                <li><b>ESPACE</b><span>Sauter</span></li>
+                <li><b>SHIFT ou X</b><span>Boost</span></li>
+                <li><b>ÉCHAP</b><span>Pause / reprendre</span></li>
+              </ul></div>
+              <div class="pause-control-card"><h3>🎮 MANETTE</h3><ul>
+                <li><b>Stick gauche</b><span>Piloter</span></li>
+                <li><b>A / X</b><span>Sauter</span></li>
+                <li><b>B · Y · gâchettes</b><span>Boost</span></li>
+                <li><b>START</b><span>Pause / reprendre</span></li>
+              </ul></div>
+            </div>
+            <p class="pause-note">Sensibilité et inversion de la direction se règlent dans l'onglet <b>RÉGLAGES</b>, sans quitter la course.</p>
+          </section>
+          <section class="pause-page hidden" data-pause-page="settings" role="tabpanel" aria-label="Réglages">
+            <div class="pause-settings-grid">
+              <div class="pause-setting-card">
+                <h3>♪ MUSIQUE</h3>
+                <label class="pause-slider"><span>Volume musique <b id="pause-music-value">78 %</b></span>
+                  <input id="pause-music-volume" type="range" min="0" max="100" step="1" value="78" aria-label="Volume de la musique"></label>
+                <label class="pause-slider"><span>Volume effets <b id="pause-sfx-value">100 %</b></span>
+                  <input id="pause-sfx-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume des effets sonores"></label>
+                <button id="pause-mute" class="secondary-btn pause-wide-btn" type="button">♪ SON ON</button>
+                <p class="pause-note">La musique repart à la reprise, au volume choisi. Les effets s'entendent tout de suite.</p>
+              </div>
+              <div class="pause-setting-card">
+                <h3>✨ QUALITÉ GRAPHIQUE</h3>
+                <div class="quality-options pause-quality">
+                  <button data-quality="auto" class="quality-btn" type="button"><strong>AUTO</strong><small>Recommandé</small></button>
+                  <button data-quality="eco" class="quality-btn" type="button"><strong>FLUIDITÉ</strong><small>FPS d'abord</small></button>
+                  <button data-quality="high" class="quality-btn" type="button"><strong>BEAUTÉ</strong><small>Maximum visuel</small></button>
+                </div>
+                <p class="pause-note" id="pause-quality-note">Appliquée immédiatement, visible derrière ce menu.</p>
+              </div>
+              <div class="pause-setting-card">
+                <h3>🎮 COMMANDES</h3>
+                <label class="pause-slider"><span>Sensibilité direction <b id="pause-sensitivity-value">100 %</b></span>
+                  <input id="pause-sensitivity" type="range" min="50" max="150" step="5" value="100" aria-label="Sensibilité de la direction"></label>
+                <button id="pause-invert" class="secondary-btn pause-wide-btn" type="button" aria-pressed="false">↔ DIRECTION INVERSÉE : NON</button>
+                <button id="pause-settings-reset" class="text-btn pause-reset" type="button">RÉINITIALISER LES RÉGLAGES</button>
+                <p class="pause-note">Tous les réglages sont mémorisés sur cet appareil.</p>
+              </div>
+            </div>
+          </section>
+          <section class="pause-page hidden" data-pause-page="exit" role="tabpanel" aria-label="Sortie">
+            <div class="pause-exit-card">
+              <h3>QUITTER LA COURSE EN COURS ?</h3>
+              <p>Recommencer ou revenir au menu abandonne la progression de cette course. Ton record, ta médaille et ton fantôme déjà enregistrés sont conservés.</p>
+              <div class="pause-exit-actions">
+                <button id="exit-restart" class="secondary-btn" type="button">↻ RECOMMENCER LA COURSE</button>
+                <button id="exit-menu" class="secondary-btn" type="button">⌂ MENU PRINCIPAL</button>
+              </div>
+              <p class="pause-note">Un premier appui demande confirmation, un second exécute. <b>REPRENDRE</b> reste toujours en bas de l'écran.</p>
+            </div>
+          </section>
+        </div>
+        <footer class="pause-actions">
+          <button id="resume" class="pause-resume" type="button">▶ REPRENDRE</button>
+          <button id="pause-restart" class="secondary-btn" type="button">↻ RECOMMENCER</button>
+          <button id="pause-main-menu" class="secondary-btn" type="button">⌂ MENU</button>
+        </footer>
+      </div>
     </section>
     <section class="settings-panel hidden" id="settings-panel" aria-label="Réglages graphiques">
       <div class="settings-heading"><div><div class="eyebrow">AZURE RUSH · OPTIONS</div><h2>RÉGLAGES</h2></div><button id="settings-close" class="close-btn" aria-label="Fermer les réglages">✕</button></div>
@@ -99,7 +205,7 @@
     <div class="toast" id="toast"></div>
     <div class="finish-panel hidden" id="finish-panel"><div class="eyebrow">🏁 ARRIVÉE · RUN COMPLETE</div><h2>WHAT A RIDE.</h2><p id="finish-identity" class="finish-identity"></p><p id="final-score"></p><p id="medal-result" class="medal-result"></p><p id="campaign-progress" class="campaign-progress"></p><div class="menu-actions centered"><button id="next-level" class="primary-btn">NIVEAU SUIVANT <span>↗</span></button><button id="again" class="secondary-btn">REJOUER</button><button id="finish-menu" class="secondary-btn">⌂ MENU</button><button id="postcard-open" class="secondary-btn">✉ CARTE POSTALE</button></div></div>
     <div class="postcard-panel hidden" id="postcard-panel" role="dialog" aria-modal="true" aria-label="Carte postale de fin de course"><div class="postcard-card"><div class="eyebrow">✉ CARTE POSTALE · AZURE RUSH</div><img id="postcard-preview" alt="Aperçu de la carte postale de fin de course"><p id="postcard-status">Prête à partager.</p><p class="postcard-help">Objet : <b>Regarde mon record !</b> · liens jeu + GAME-DOCK inclus. Choisis ton appli mail dans le partage : le PNG part en pièce jointe.</p><div class="menu-actions centered"><button id="postcard-mail" class="primary-btn">✉ MAIL + PNG <span>↗</span></button><button id="postcard-mail-text" class="secondary-btn">MAIL OBJET + LIENS</button><button id="postcard-share" class="secondary-btn">PNG SEUL</button><button id="postcard-download" class="secondary-btn">TÉLÉCHARGER PNG</button><button id="postcard-close" class="secondary-btn">FERMER</button></div></div></div>
-    <footer><span>AZURE RUSH <b>0.5.0</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
+    <footer><span>AZURE RUSH <b>0.6.1</b></span><span>AN ORIGINAL ARCADE RUNNER · THREE.JS</span></footer>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>
