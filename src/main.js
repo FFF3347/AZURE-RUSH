@@ -686,6 +686,10 @@ const metalPBR=materials.rail.clone();loadPBR('Metal052A',metalPBR).then(()=>{ma
 // volume-based fades were inaudible on iPhone. Gain ramps are audible
 // everywhere and give a true overlapping crossfade between stages.
 let audioCtx=null, master=null, musicBus=null, muted=false;
+/* v0.6.0 pause settings — music / SFX volumes, persisted locally. */
+let musicVolume=.78, sfxVolume=1;
+try{const savedAudio=JSON.parse(localStorage.getItem('azure-rush-audio')||'null');if(savedAudio){musicVolume=Math.min(1,Math.max(0,Number(savedAudio.music)));if(!Number.isFinite(musicVolume))musicVolume=.78;sfxVolume=Math.min(1,Math.max(0,Number(savedAudio.sfx)));if(!Number.isFinite(sfxVolume))sfxVolume=1;muted=!!savedAudio.muted;}}catch(e){}
+function saveAudioPrefs(){try{localStorage.setItem('azure-rush-audio',JSON.stringify({music:musicVolume,sfx:sfxVolume,muted}));}catch(e){}}
 let engineOsc=null, engineSub=null, engineGain=null, windGain=null, windFilter=null, noiseBuffer=null;
 let musicLevel='azure', musicPlaying=false, musicDeck=0, musicToken=0;
 const MUSIC={
@@ -695,7 +699,7 @@ const MUSIC={
  canyon:{title:'Embers of Triumph',file:'assets/audio/embers-of-triumph.mp3',start:11},
  emerald:{title:'Earth',file:'assets/audio/earth.mp3',start:22}
 };
-const MUSIC_VOLUME=.78, MUSIC_FADE_IN=1.8, MUSIC_FADE_OUT=1.4;
+const MUSIC_FADE_IN=1.8, MUSIC_FADE_OUT=1.4;
 const musicDecks=[new Audio(),new Audio()];
 const deckGains=[null,null];
 for(const deck of musicDecks){deck.preload='auto';deck.volume=1;deck.addEventListener('ended',()=>{const cfg=MUSIC[deck.dataset.level];if(cfg&&musicPlaying&&musicDecks[musicDeck]===deck){deck.currentTime=cfg.start;deck.play().catch(()=>{});}});}
@@ -742,7 +746,7 @@ function startFallbackMusic(level){
  audioCtx.resume();
  if(fallbackTimer)return;
  if(!fallbackGain){fallbackGain=audioCtx.createGain();fallbackGain.gain.value=0;fallbackGain.connect(musicBus);}
- fallbackGain.gain.setTargetAtTime(.5,audioCtx.currentTime,.4);
+ fallbackGain.gain.setTargetAtTime(musicVolume*.64,audioCtx.currentTime,.4);
  const root=FALLBACK_ROOTS[level]||110;
  const chords=[[0,3,7,12],[ -4,0,3,8],[-2,2,5,10],[0,3,7,14]];
  const playStep=()=>{
@@ -767,7 +771,7 @@ function startMusic(level=selectedLevel,fadeIn=MUSIC_FADE_IN){
  const target=MUSIC[level]?level:'azure',cfg=MUSIC[target];
  audioInit();audioCtx?.resume();
  const oldIndex=musicDeck,oldDeck=musicDecks[oldIndex];
- if(musicPlaying&&musicLevel===target&&!oldDeck.paused){rampDeckGain(oldIndex,muted?0:MUSIC_VOLUME,.6);return;}
+ if(musicPlaying&&musicLevel===target&&!oldDeck.paused){rampDeckGain(oldIndex,muted?0:musicVolume,.6);return;}
  musicToken++;
  const oldWasPlaying=!oldDeck.paused;
  let newIndex=musicDecks.findIndex(d=>d.dataset.level===target);
@@ -781,7 +785,7 @@ function startMusic(level=selectedLevel,fadeIn=MUSIC_FADE_IN){
  if(deckGains[newIndex]&&audioCtx){deckGains[newIndex].gain.cancelScheduledValues(audioCtx.currentTime);deckGains[newIndex].gain.setValueAtTime(0,audioCtx.currentTime);}
  else deck.volume=0;
  musicDeck=newIndex;musicLevel=target;musicPlaying=true;
- deck.play().then(()=>{stopFallbackMusic();if(musicPlaying&&musicDeck===newIndex)rampDeckGain(newIndex,muted?0:MUSIC_VOLUME,fadeIn);}).catch(()=>{if(musicPlaying&&musicDeck===newIndex)startFallbackMusic(target);});
+ deck.play().then(()=>{stopFallbackMusic();if(musicPlaying&&musicDeck===newIndex)rampDeckGain(newIndex,muted?0:musicVolume,fadeIn);}).catch(()=>{if(musicPlaying&&musicDeck===newIndex)startFallbackMusic(target);});
  deck.onerror=()=>{if(musicPlaying&&musicDeck===newIndex)startFallbackMusic(target);};
  setTimeout(()=>{if(musicPlaying&&musicDeck===newIndex&&deck.readyState===0&&deck.networkState===3)startFallbackMusic(target);},3500);
  if(oldIndex!==newIndex&&oldWasPlaying){
@@ -802,7 +806,7 @@ function audioInit(){
  audioCtx=new AC();
  const compressor=audioCtx.createDynamicsCompressor();
  compressor.threshold.value=-18;compressor.ratio.value=6;compressor.connect(audioCtx.destination);
- master=audioCtx.createGain();master.gain.value=muted?0:.9;master.connect(compressor);
+ master=audioCtx.createGain();master.gain.value=muted?0:.9*sfxVolume;master.connect(compressor);
  musicBus=audioCtx.createGain();musicBus.gain.value=1;musicBus.connect(compressor);
  // Route both music decks through gain nodes (see header comment).
  musicDecks.forEach((deck,index)=>{
@@ -983,6 +987,10 @@ const state2={u:.012,prevU:.012,finishAnnounced:false,speed:0,lateral:0,velocity
 const keys={left:false,right:false,boost:false,jump:false};
 const keys2={left:false,right:false,boost:false,jump:false};
 let analogX=0;
+/* v0.6.0 pause settings — steering sensitivity / inversion (player 1). */
+let steerSensitivity=1, steerInvert=false;
+try{const savedControls=JSON.parse(localStorage.getItem('azure-rush-controls')||'null');if(savedControls){steerSensitivity=Math.min(1.5,Math.max(.5,Number(savedControls.sensitivity)||1));steerInvert=!!savedControls.invert;}}catch(e){}
+function saveControlPrefs(){try{localStorage.setItem('azure-rush-controls',JSON.stringify({sensitivity:steerSensitivity,invert:steerInvert}));}catch(e){}}
 let gameMode='solo',selectedLevel='azure',selectedChallenge='classic';
 const CAMPAIGN=['azure','neon','frost','canyon','emerald'];
 /* v0.3.0 challenge — ghost (best time per level, local), medals, combos.
@@ -1097,10 +1105,13 @@ function readControls(player){
  const steer=Number.isFinite(axes[0])?axes[0]:0;
  const dead=.2;
  // The on-screen analog stick is player one's steering input, even without a physical gamepad.
- const touchSteer=player===0?analogX:0;
+ const touchSteer=player===0?analogX*steerSensitivity:0;
+ let steerLeft=keyboard.left||steer< -dead||pressed(14)||touchSteer<-.16;
+ let steerRight=keyboard.right||steer>dead||pressed(15)||touchSteer>.16;
+ if(player===0&&steerInvert){const swap=steerLeft;steerLeft=steerRight;steerRight=swap;}
  return {
-  left:keyboard.left||steer< -dead||pressed(14)||touchSteer<-.16,
-  right:keyboard.right||steer>dead||pressed(15)||touchSteer>.16,
+  left:steerLeft,
+  right:steerRight,
   boost:keyboard.boost||pressed(1)||pressed(2)||pressed(7)||pressed(5),
   jump:keyboard.jump||pressed(0)||pressed(3)
  };
@@ -1109,13 +1120,97 @@ addEventListener('gamepadconnected',e=>showToast('MANETTE CONNECTÉE · '+(e.gam
 addEventListener('gamepaddisconnected',()=>showToast('MANETTE DÉCONNECTÉE'));
 
 function reset(mode=gameMode){finishCelebration.timer=-1;finishCelebration.shown=false;fireworksRunning=false;fireworkGeometry.setDrawRange(0,0);fireworkBursts=[];fireworkCursor=0;fireworkClock=0;fireworkMaterial.opacity=.98;gameMode=mode;ghostSamples=[];ghostSampleClock=0;ghostPlayback=[];ghostBestTime=Infinity;ghostActor.visible=false;if(gameMode==='solo'){try{const saved=JSON.parse(localStorage.getItem('azure-rush-ghost-'+selectedLevel)||localStorage.getItem('azure-rush-ghost-'+selectedLevel+'-'+selectedVehicle)||'null');if(saved&&Array.isArray(saved.samples)){ghostPlayback=saved.samples;ghostBestTime=Number(saved.elapsed)||Infinity;ghostIdentity=[saved.pilot,saved.vehicleName].filter(Boolean).join(' · ');}}catch(e){}}state.mode='playing';for(const st of [state,state2]){st.visualJump=0;st.visualRoll=0;st.visualPitch=0;st.visualLean=0;st.u=.012;st.prevU=.012;st.finishAnnounced=false;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.boost=65;st.rings=0;st.score=0;st.elapsed=0;st.combo=0;st.comboTimer=0;st.bestCombo=0;st.collisions=0;st.shake=0;st.finished=false;st.collisionCooldown=0;st.jumpLatch=false;st.tumble=0;st.airTime=0;st.trickSpin=0;st.trickValue=0;st.trickCooldown=0;st.activePower=null;st.powerTimer=0;}if(gameMode==='duo'){state.lateral=-1.55;state2.lateral=1.55;}syncVehicleVisibility(true,gameMode==='duo');keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;rings.forEach(r=>{r.active=true;r.mesh.visible=true;});obstacles.forEach(o=>{o.hit=o.hit1=o.hit2=false;o.mesh.visible=true;});boosts.forEach(b=>{b.used=b.used1=b.used2=false;b.mesh.visible=true;});ramps.forEach(r=>{r.used=r.used1=r.used2=false;r.mesh.visible=true;});powerups.forEach(p=>{p.used=p.used1=p.used2=false;p.mesh.visible=true;});ui.rings.textContent='000';ui.speed.textContent='000';ui.boost.style.width='65%';ui.intro.classList.add('hidden');$('touch-controls').classList.remove('hidden');$('pause-game').classList.remove('hidden');ui.finish.classList.add('hidden');ui.pause.classList.add('hidden');ui.duoHud.classList.toggle('hidden',gameMode!=='duo');ui.splitDivider.classList.toggle('hidden',gameMode!=='duo');ui.challengeHud.classList.toggle('hidden',gameMode!=='solo');$('objective-arrow').classList.add('hidden');audioInit();audioCtx?.resume();if(!muted)startMusic(selectedLevel);showToast(gameMode==='duo'?'P1 : MANETTE 1 / A-D-W · P2 : MANETTE 2 / FLÈCHES':(ghostPlayback.length?'👻 FANTÔME'+(ghostIdentity?' DE '+ghostIdentity:'')+' · RECORD '+ghostBestTime.toFixed(2)+' S À BATTRE':'👻 PREMIÈRE COURSE · CRÉE TON FANTÔME, '+pilotName()));}
-function pause(){if(state.mode==='playing'){state.mode='paused';stopMusic(.35);engineUpdate(0);ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');}else if(state.mode==='paused'){state.mode='playing';if(!muted)startMusic(selectedLevel,.7);ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');}}
-function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');ui.challengeHud.classList.add('hidden');$('objective-arrow').classList.add('hidden');refreshMedalMenu();refreshIdentityUI(false);$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
+/* v0.6.0 full-screen pause menu (original layout, toy-orange identity):
+   frozen scene behind, Course / Contrôles / Réglages / Sortie tabs,
+   permanent bottom actions with Reprendre first. */
+const CHALLENGE_LABELS={classic:'CLASSIQUE',time:'TIME ATTACK',ringhunt:'RING HUNT · 25 RINGS'};
+function selectPauseTab(name){
+ document.querySelectorAll('[data-pause-tab]').forEach(b=>{const on=b.dataset.pauseTab===name;b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));});
+ document.querySelectorAll('[data-pause-page]').forEach(p=>p.classList.toggle('hidden',p.dataset.pausePage!==name));
+ resetExitConfirm();
+}
+function refreshPauseSummary(){
+ const stage=CAMPAIGN.indexOf(selectedLevel)+1;
+ $('pause-level').textContent=levelThemes[selectedLevel].name+' · STAGE '+stage+'/'+CAMPAIGN.length+(gameMode==='duo'?' · 2 JOUEURS':'');
+ $('pause-identity').textContent='👤 '+identityLabel();
+ const progress=Math.min(1,Math.max(0,state.u/FINISH_U));
+ $('pause-progress-fill').style.width=(progress*100).toFixed(1)+'%';
+ $('pause-progress-car').style.left=(progress*100).toFixed(1)+'%';
+ $('pause-progress-label').textContent=Math.round(progress*100)+' %';
+ $('pause-challenge').textContent=gameMode==='duo'?'DUO':(CHALLENGE_LABELS[selectedChallenge]||'CLASSIQUE');
+ $('pause-time').textContent=state.elapsed.toFixed(2)+' S';
+ $('pause-score').textContent=state.score.toLocaleString('fr-FR')+' PTS';
+ $('pause-rings').textContent=String(state.rings);
+ $('pause-combo').textContent='×'+comboMultiplier({combo:state.bestCombo})+' ('+state.bestCombo+')';
+ let storedBest=0;try{storedBest=Number(localStorage.getItem('azure-rush-best-'+selectedLevel+'-'+selectedChallenge))||0;}catch(e){}
+ const recordCandidates=[ghostBestTime,storedBest].filter(v=>Number.isFinite(v)&&v>0);
+ $('pause-record').textContent=gameMode==='duo'?'— · mode 2 joueurs':(recordCandidates.length?Math.min(...recordCandidates).toFixed(2)+' S':'— · à établir');
+ const medal=storedMedal(selectedLevel);
+ const medalGoal=medal>=3?' · médaille max':medal===2?' · objectif OR : 25 rings + < 170 s':medal===1?' · objectif ARGENT : 18 rings ou < 175 s':' · termine la course pour le BRONZE';
+ $('pause-medal').textContent=MEDALS[medal].icon+' '+(medal?MEDALS[medal].name:'Aucune médaille')+medalGoal;
+ if(gameMode==='duo'){$('pause-ghost').textContent='👥 Mode 2 joueurs : pas de fantôme, que le duel.';}
+ else if(!ghostPlayback.length){$('pause-ghost').textContent='👻 Fantôme à créer : termine cette course pour enregistrer ton premier fantôme.';}
+ else{const gd=ghostDeltaSeconds();const who=ghostIdentity?' de '+ghostIdentity:'';
+  $('pause-ghost').textContent='👻 Fantôme'+who+' · record '+ghostBestTime.toFixed(2)+' s'+(gd===null?'':' · '+(gd>=0?'en avance de '+gd.toFixed(2)+' s ✅':'en retard de '+Math.abs(gd).toFixed(2)+' s'));}
+}
+function refreshPauseSettings(){
+ $('pause-music-volume').value=Math.round(musicVolume*100);
+ $('pause-music-value').textContent=Math.round(musicVolume*100)+' %';
+ $('pause-sfx-volume').value=Math.round(sfxVolume*100);
+ $('pause-sfx-value').textContent=Math.round(sfxVolume*100)+' %';
+ $('pause-mute').textContent=muted?'♪ SON OFF':'♪ SON ON';
+ ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';
+ $('pause-sensitivity').value=Math.round(steerSensitivity*100);
+ $('pause-sensitivity-value').textContent=Math.round(steerSensitivity*100)+' %';
+ $('pause-invert').textContent='↔ DIRECTION INVERSÉE : '+(steerInvert?'OUI':'NON');
+ $('pause-invert').setAttribute('aria-pressed',String(steerInvert));
+}
+function clearHeldControls(){
+ keys.left=keys.right=keys.boost=keys.jump=false;
+ keys2.left=keys2.right=keys2.boost=keys2.jump=false;
+ analogX=0;const knobEl=$('analog-knob');if(knobEl)knobEl.style.transform='translate(-50%,-50%)';
+}
+function pause(){
+ if(state.mode==='playing'){
+  state.mode='paused';stopMusic(.35);engineUpdate(0);clearHeldControls();
+  selectPauseTab('course');refreshPauseSummary();refreshPauseSettings();
+  ui.pause.classList.remove('hidden');$('pause-game').classList.add('hidden');
+  try{ui.resume.focus({preventScroll:true});}catch(e){}
+ }else if(state.mode==='paused'){
+  state.mode='playing';clearHeldControls();
+  if(!muted)startMusic(selectedLevel,.7);
+  ui.pause.classList.add('hidden');$('pause-game').classList.remove('hidden');
+ }
+}
+let exitConfirmTimer=null;
+function resetExitConfirm(){
+ clearTimeout(exitConfirmTimer);
+ const r=$('exit-restart'),mm=$('exit-menu');
+ if(r){r.dataset.armed='';r.textContent='↻ RECOMMENCER LA COURSE';r.classList.remove('armed');}
+ if(mm){mm.dataset.armed='';mm.textContent='⌂ MENU PRINCIPAL';mm.classList.remove('armed');}
+}
+function armOrRun(button,confirmLabel,action){
+ if(button.dataset.armed==='1'){resetExitConfirm();action();return;}
+ resetExitConfirm();button.dataset.armed='1';button.textContent=confirmLabel;button.classList.add('armed');
+ exitConfirmTimer=setTimeout(resetExitConfirm,3500);
+}
+function returnToMainMenu(){state.mode='intro';state2.mode='intro';for(const st of [state,state2]){st.u=.012;st.speed=0;st.lateral=0;st.velocity=0;st.jump=0;st.jumpV=0;st.finished=false;st.jumpLatch=false;st.shake=0;st.tumble=0;st.activePower=null;st.powerTimer=0;}keys.left=keys.right=keys.boost=keys.jump=false;keys2.left=keys2.right=keys2.boost=keys2.jump=false;stopMusic(.8);engineUpdate(0);resetExitConfirm();ui.pause.classList.add('hidden');ui.finish.classList.add('hidden');ui.settings.classList.add('hidden');ui.intro.classList.remove('hidden');ui.challengeHud.classList.add('hidden');$('objective-arrow').classList.add('hidden');refreshMedalMenu();refreshIdentityUI(false);$('touch-controls').classList.add('hidden');$('pause-game').classList.add('hidden');ui.duoHud.classList.add('hidden');ui.splitDivider.classList.add('hidden');syncVehicleVisibility(true,false);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.hasAttribute('data-control')&&b.id!=='sound-toggle'&&b.id!=='analog-stick'){audioInit();sound('ui');}});
-$('pause-game').addEventListener('click',pause);ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('pause-main-menu').addEventListener('click',returnToMainMenu);$('again').addEventListener('click',reset);$('restart').addEventListener('click',reset);
+$('pause-game').addEventListener('click',pause);ui.start.addEventListener('click',()=>reset('solo'));ui.duoStart.addEventListener('click',()=>{if(deviceInfo.pc)reset('duo');else showToast('MODE 2 JOUEURS DISPONIBLE SUR PC');});ui.resume.addEventListener('click',pause);$('pause-main-menu').addEventListener('click',returnToMainMenu);$('pause-restart').addEventListener('click',()=>reset(gameMode));$('again').addEventListener('click',()=>reset(gameMode));$('restart').addEventListener('click',()=>reset(gameMode));
+document.querySelectorAll('[data-pause-tab]').forEach(b=>b.addEventListener('click',()=>{selectPauseTab(b.dataset.pauseTab);if(b.dataset.pauseTab==='course')refreshPauseSummary();if(b.dataset.pauseTab==='settings')refreshPauseSettings();}));
+$('exit-restart').addEventListener('click',e=>armOrRun(e.currentTarget,'↻ CONFIRMER : RECOMMENCER ?',()=>reset(gameMode)));
+$('exit-menu').addEventListener('click',e=>armOrRun(e.currentTarget,'⌂ CONFIRMER : QUITTER ?',returnToMainMenu));
+$('pause-music-volume').addEventListener('input',e=>{musicVolume=Math.min(1,Math.max(0,Number(e.target.value)/100));saveAudioPrefs();refreshPauseSettings();if(musicPlaying&&!muted)rampDeckGain(musicDeck,musicVolume,.15);if(fallbackGain&&audioCtx)fallbackGain.gain.setTargetAtTime(musicVolume*.64,audioCtx.currentTime,.1);});
+$('pause-sfx-volume').addEventListener('input',e=>{sfxVolume=Math.min(1,Math.max(0,Number(e.target.value)/100));saveAudioPrefs();refreshPauseSettings();audioInit();if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.9*sfxVolume,audioCtx.currentTime,.03);});
+$('pause-sfx-volume').addEventListener('change',()=>{audioInit();sound('ring');});
+$('pause-mute').addEventListener('click',()=>{muted=!muted;saveAudioPrefs();refreshPauseSettings();if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.9*sfxVolume,audioCtx.currentTime,.05);if(muted)stopMusic(.3);});
+$('pause-sensitivity').addEventListener('input',e=>{steerSensitivity=Math.min(1.5,Math.max(.5,Number(e.target.value)/100));saveControlPrefs();refreshPauseSettings();});
+$('pause-invert').addEventListener('click',()=>{steerInvert=!steerInvert;saveControlPrefs();refreshPauseSettings();showToast('DIRECTION '+(steerInvert?'INVERSÉE':'NORMALE'));});
+$('pause-settings-reset').addEventListener('click',()=>{musicVolume=.78;sfxVolume=1;muted=false;steerSensitivity=1;steerInvert=false;saveAudioPrefs();saveControlPrefs();applyQuality('auto');refreshPauseSettings();if(master&&audioCtx)master.gain.setTargetAtTime(.9,audioCtx.currentTime,.05);showToast('RÉGLAGES RÉINITIALISÉS');});
+refreshPauseSettings();
 $('next-level').addEventListener('click',()=>{const next=CAMPAIGN[CAMPAIGN.indexOf(selectedLevel)+1];if(next){applyLevel(next);reset(gameMode);}else returnToMainMenu();});
 $('finish-menu').addEventListener('click',returnToMainMenu);
-ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.9,audioCtx.currentTime,.05);if(muted)stopMusic(.3);else if(state.mode==='playing')startMusic(selectedLevel,.7);});
+ui.sound.addEventListener('click',()=>{muted=!muted;ui.sound.textContent=muted?'♪ SON OFF':'♪ SON ON';if(master&&audioCtx)master.gain.setTargetAtTime(muted?0:.9*sfxVolume,audioCtx.currentTime,.05);saveAudioPrefs();refreshPauseSettings();if(muted)stopMusic(.3);else if(state.mode==='playing')startMusic(selectedLevel,.7);});
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'){pause();return;}if(e.key==='Enter'&&state.mode==='intro'){reset('solo');return;}if(gameMode==='duo'&&state.mode==='playing'){if(e.key==='a'||e.key==='A')keys.left=true;if(e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift')keys.boost=true;if(e.key==='w'||e.key==='W')keys.jump=true;if(e.key==='ArrowLeft')keys2.left=true;if(e.key==='ArrowRight')keys2.right=true;if(e.key==='Enter')keys2.boost=true;if(e.key==='ArrowUp')keys2.jump=true;}else{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=true;if(e.key===' '&&state.mode==='playing')keys.jump=true;}});
 addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;if(e.key==='Shift'||e.key==='x'||e.key==='X')keys.boost=false;if(e.key===' '||e.key==='w'||e.key==='W')keys.jump=false;if(e.key==='ArrowLeft')keys2.left=false;if(e.key==='ArrowRight')keys2.right=false;if(e.key==='Enter')keys2.boost=false;if(e.key==='ArrowUp')keys2.jump=false;});
 document.querySelectorAll('[data-control]').forEach(btn=>{const c=btn.dataset.control;const down=e=>{e.preventDefault();if(c==='jump'){if(state.mode==='playing'&&state.jump<=.02){state.jumpV=12.8;sound('jump');}}else keys[c]=true;};const up=e=>{e.preventDefault();if(c!=='jump')keys[c]=false;};btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);});
@@ -1171,7 +1266,7 @@ function applyQuality(mode,save=true){
  document.querySelectorAll('[data-quality]').forEach(btn=>btn.classList.toggle('active',btn.dataset.quality===mode));
  const cycleBtn=$('quality-cycle');if(cycleBtn)cycleBtn.textContent='QUALITÉ · '+({auto:'AUTO',eco:'FLUIDITÉ',high:'BEAUTÉ'}[mode]||'AUTO');
  ui.settingsDevice.textContent='APPAREIL DÉTECTÉ : '+deviceInfo.kind.toUpperCase()+' · '+deviceInfo.cores+' CŒURS';
- ui.settingsDescription.textContent=(mode==='auto'?'Automatique · ':mode==='eco'?'Fluidité · ':'Beauté · ')+p.description;
+ ui.settingsDescription.textContent=(mode==='auto'?'Automatique · ':mode==='eco'?'Fluidité · ':'Beauté · ')+p.description;const pauseQualityNote=$('pause-quality-note');if(pauseQualityNote)pauseQualityNote.textContent=ui.settingsDescription.textContent;
  if(save){try{localStorage.setItem('azure-rush-quality',mode);}catch(e){}}
 }
 try{const saved=localStorage.getItem('azure-rush-quality');if(['auto','eco','high'].includes(saved))qualityMode=saved;else if(saved==='balanced')qualityMode='auto';}catch(e){}
@@ -1181,7 +1276,7 @@ const QUALITY_ORDER=['auto','eco','high'];
 $('quality-cycle').addEventListener('click',()=>{const next=QUALITY_ORDER[(QUALITY_ORDER.indexOf(qualityMode)+1)%QUALITY_ORDER.length];applyQuality(next);showToast('QUALITÉ · '+({auto:'AUTO',eco:'FLUIDITÉ',high:'BEAUTÉ'}[next]));});
 function openSettings(){if(state.mode==='playing')pause();ui.settings.classList.remove('hidden');}
 function closeSettings(){ui.settings.classList.add('hidden');}
-$('settings-open').addEventListener('click',openSettings);$('pause-settings').addEventListener('click',openSettings);$('settings-close').addEventListener('click',closeSettings);$('settings-reset').addEventListener('click',()=>applyQuality('auto'));
+$('settings-open').addEventListener('click',openSettings);$('settings-close').addEventListener('click',closeSettings);$('settings-reset').addEventListener('click',()=>applyQuality('auto'));
 const clock=new THREE.Clock();
 let lastTime=performance.now(), fpsFrames=0,fpsTime=0;
 let finishCelebration={timer:-1,shown:false};
@@ -1197,7 +1292,7 @@ function advanceRacer(st,k,dt){
  st.elapsed+=dt;if(st.comboTimer>0){st.comboTimer-=dt;if(st.comboTimer<=0)st.combo=0;}st.powerTimer=Math.max(0,st.powerTimer-dt);if(st.powerTimer===0)st.activePower=null;st.trickCooldown=Math.max(0,st.trickCooldown-dt);
  const boosting=k.boost&&st.boost>0;boostEffectIntensity=Math.max(boostEffectIntensity,boosting?1:0);const target=st.activePower==='turbo'?70:(boosting?58:42);
  if(boosting){st.boost=Math.max(0,st.boost-20*dt);st.speed=lerp(st.speed,st.activePower==='turbo'?76:62,dt*2.2);}else{st.boost=Math.min(100,st.boost+9*dt);st.speed=lerp(st.speed,target,dt*1.35);}
- st.velocity+=((k.right?1:0)-(k.left?1:0))*25*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral+=st.velocity*dt;const edge=lateralLimitAt(st.u);if(Math.abs(st.lateral)>edge){st.lateral=Math.sign(st.lateral)*edge;st.velocity*=.18;}st.u+=st.speed*dt/trackLength;
+ st.velocity+=((k.right?1:0)-(k.left?1:0))*25*(st===state?steerSensitivity:1)*dt;st.velocity*=Math.exp(-dt*5.8);st.lateral+=st.velocity*dt;const edge=lateralLimitAt(st.u);if(Math.abs(st.lateral)>edge){st.lateral=Math.sign(st.lateral)*edge;st.velocity*=.18;}st.u+=st.speed*dt/trackLength;
  const wasAirborne=st.jump>.05;st.jumpV-=29*dt;st.jump=Math.max(0,st.jump+st.jumpV*dt);if(st.jump===0)st.jumpV=0;
  if(k.jump&&!st.jumpLatch&&st.jump<=.02){st.jumpV=12.8;st.jump=.01;sound('jump');}
  if(st.jump>.25){st.airTime+=dt;if((k.left||k.right)&&st.trickCooldown<=0){st.trickSpin+=(k.left?-1:1)*Math.PI*1.5;st.trickValue+=150;st.trickCooldown=.42;showToast('FIGURE AÉRIENNE +150');sound('trick');}}
@@ -1254,8 +1349,11 @@ function updateObjectiveArrow(){
 }
 function update(dt,time){
  boostEffectIntensity=0;
- updateFireworks(dt);
  pollGamepads();
+ /* v0.6.0: the scene is truly frozen behind the pause menu — no water,
+    rings, particles, camera drift or chrono advance while paused. */
+ if(state.mode==='paused')return;
+ updateFireworks(dt);
  waterMat.uniforms.time.value=time;
  if(state.mode==='playing'){
   advanceRacer(state,readControls(0),dt);if(gameMode==='solo'){ghostSampleClock+=dt;if(ghostSampleClock>=GHOST_SAMPLE_STEP){ghostSampleClock-=GHOST_SAMPLE_STEP;ghostSamples.push([state.u,state.lateral,state.jump]);}}if(gameMode==='duo'){advanceRacer(state2,readControls(1),dt);resolvePipCollision(dt);}
@@ -1469,4 +1567,4 @@ function makeProceduralPBRMaps(seed=1,size=128){
 const pbrMaps=makeProceduralPBRMaps(7);
 scene.traverse(o=>{if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];for(const m of list){if(m&&m.isMeshStandardMaterial){m.normalMap=pbrMaps.normal;m.normalScale.set(.16,.16);m.roughnessMap=pbrMaps.roughness;m.envMapIntensity=m.metalness>.35?1.15:.72;m.needsUpdate=true;}}});
 renderer.toneMappingExposure=1.08;
-ui.loading.textContent='V0.5.0 · PISTE JOUET ORANGE · MAIL + FEUX · READY';
+ui.loading.textContent='V0.6.0 · MENU PAUSE PLEIN ÉCRAN · READY';
