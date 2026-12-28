@@ -1501,14 +1501,16 @@ function postcardBody(d){
 async function sharePostcardMail(){
  const d=postcardData(),body=postcardBody(d);
  const file=(lastPostcardFile&&lastPostcardFile.size>1024)?lastPostcardFile:null;
- // One tap mail: title becomes the subject in mail apps, text carries the
+ // File share: title is meant to become the subject, text carries the
  // result + both links, files carries the validated PNG attachment.
- // Clipboard copy is a belt-and-braces fallback if a target drops text.
- try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(postcardMailText(d)).catch(()=>{});}catch(e){}
+ // Some mail apps (seen in Gmail on iOS) drop the title when a file is
+ // attached, so copy the subject alone for a one-paste fix. The primary
+ // MAIL button uses mailto, which guarantees the subject field.
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(POSTCARD_SUBJECT).catch(()=>{});}catch(e){}
  try{
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-   await navigator.share({files:[file],title:POSTCARD_SUBJECT,text:body});
-   $('postcard-status').textContent='Mail prêt : objet « '+POSTCARD_SUBJECT+' », liens et PNG en pièce jointe. Si le texte manque, colle-le (copié).';
+   await navigator.share({title:POSTCARD_SUBJECT,text:body,files:[file]});
+   $('postcard-status').textContent='Mail + PNG prêt. Si l’objet reste vide, colle-le : « '+POSTCARD_SUBJECT+' » est copié.';
    return;
   }
   throw new Error('file share unavailable');
@@ -1542,7 +1544,7 @@ async function downloadPostcard(){
 }
 function openPostcardMailText(){
  const d=postcardData();
- const body=postcardBody(d)+'\n\n(PNG : bouton MAIL + PNG ou TÉLÉCHARGER PNG, puis joindre le fichier.)';
+ const body=postcardBody(d);
  const href='mailto:?subject='+encodeURIComponent(POSTCARD_SUBJECT)+'&body='+encodeURIComponent(body);
  const a=document.createElement('a');a.href=href;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
  $('postcard-status').textContent='Mail ouvert : objet « '+POSTCARD_SUBJECT+' » + liens jeu et GAME-DOCK.';
